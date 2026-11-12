@@ -13,11 +13,7 @@ struct PermissionPrimerSheet: View {
             VStack(alignment: .leading, spacing: Space.x5) {
                 HStack(spacing: Space.x2) {
                     SweepMark(size: 19)
-                    Text("Permission")
-                        .sweepAnnotation(SweepColor.paperDim)
                     Spacer()
-                    Text("Fig. D")
-                        .sweepAnnotation()
                 }
                 .padding(.top, Space.x4)
 
@@ -27,14 +23,14 @@ struct PermissionPrimerSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
 
-                Text("Photos are compared on this iPhone to find duplicates, similar shots, screenshots and oversized videos. Nothing is uploaded, and nothing is deleted without the Photos confirmation.")
+                Text("Photos are compared on this iPhone to find duplicates, similar shots, screenshots and oversized videos. Nothing is uploaded, and nothing is deleted until you confirm it in iOS.")
                     .sweepBody(.callout)
                     .frame(maxWidth: LayoutMetrics.maxTextWidth, alignment: .leading)
 
                 VStack(spacing: 0) {
-                    primerRow(index: "01", title: "Duplicates & similar shots", detail: "On-device")
-                    primerRow(index: "02", title: "Screenshots, bursts, large videos", detail: "On-device")
-                    primerRow(index: "03", title: "Your library", detail: "Never uploaded", tint: SweepColor.cyan)
+                    primerRow(index: "", title: "Duplicates & similar shots", detail: "On-device")
+                    primerRow(index: "", title: "Screenshots, bursts, large videos", detail: "On-device")
+                    primerRow(index: "", title: "Your library", detail: "Never uploaded", tint: SweepColor.cyan)
                 }
 
                 Text("You can share only some photos. Sweep works with whatever you choose.")

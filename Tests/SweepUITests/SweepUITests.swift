@@ -9,63 +9,83 @@ final class SweepUITests: XCTestCase {
         XCUIApplication().terminate()
     }
 
-    /// The core first-run path: three onboarding plates, decline the system
-    /// prompt, land on the survey, and reach every tab.
-    func testOnboardingThenEveryTab() throws {
+    private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing", "-reset-onboarding"]
+        app.launchArguments = ["-ui-testing"] + arguments
         app.launch()
+        return app
+    }
+
+    private func waitForLabel(_ element: XCUIElement, _ label: String, timeout: TimeInterval = 15) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: timeout), .completed, "expected \(label)")
+    }
+
+    /// First run: three onboarding plates, decline, land on Sweep, visit
+    /// every tab.
+    func testOnboardingThenEveryTab() throws {
+        let app = launch(["-reset-onboarding"])
 
         let continueButton = app.buttons["Continue"]
         XCTAssertTrue(continueButton.waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Your phone,\nwith room to breathe."].exists)
         continueButton.tap()
-
-        XCTAssertTrue(app.staticTexts["Every photo compared.\nOn this iPhone."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 5))
         app.buttons["Continue"].tap()
-
         XCTAssertTrue(app.buttons["onboarding.notNow"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["You keep\nthe last word."].exists)
         app.buttons["onboarding.notNow"].tap()
 
         XCTAssertTrue(app.staticTexts["home.headline"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["home.scanButton"].exists)
 
-        app.buttons["Clean"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["What is on this iPhone."].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Photos. 320")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Review"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Scan to start"].waitForExistence(timeout: 5))
 
         app.buttons["Settings"].firstMatch.tap()
-        XCTAssertTrue(
-            app.buttons
-                .matching(NSPredicate(format: "label CONTAINS %@", "How Sweep handles"))
-                .firstMatch
-                .waitForExistence(timeout: 5)
-        )
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "How Sweep handles")).firstMatch.waitForExistence(timeout: 5))
     }
 
-    /// A returning user goes straight to the survey, and the primary action
-    /// takes them into the inventory.
-    func testReturningUserReachesTheSurvey() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing", "-skip-onboarding"]
-        app.launch()
+    /// The main flow: scan, review the copies Sweep found, delete them, and
+    /// see the measured number.
+    func testScanReviewDeleteShowsTheMeasuredNumber() throws {
+        let app = launch(["-skip-onboarding"])
 
-        XCTAssertTrue(app.staticTexts["home.headline"].waitForExistence(timeout: 15))
+        let orb = app.buttons["home.scanButton"]
+        XCTAssertTrue(orb.waitForExistence(timeout: 15))
+        waitForLabel(orb, "Scan")
+        orb.tap()
 
-        let open = app.buttons["home.scanButton"]
-        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        waitForLabel(orb, "Review", timeout: 20)
+        XCTAssertTrue(app.buttons["findings.duplicates"].exists)
+        app.buttons["findings.duplicates"].tap()
 
-        // The library reading arrives asynchronously; the primary action only
-        // becomes "Open the survey" once access is known.
-        let opened = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label == %@", "Open the survey"),
-            object: open
-        )
-        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 10), .completed)
-        open.tap()
+        let delete = app.buttons["review.delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        waitForLabel(delete, "Delete 6")
+        delete.tap()
 
-        XCTAssertTrue(app.staticTexts["What is on this iPhone."].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Full access"].exists)
+        let bytes = app.descendants(matching: .any)["completion.bytes"]
+        XCTAssertTrue(bytes.waitForExistence(timeout: 10))
+        XCTAssertEqual(bytes.label, "25.2 MB")
+        app.buttons["completion.done"].tap()
+
+        XCTAssertTrue(app.staticTexts["All clear"].waitForExistence(timeout: 10))
+    }
+
+    /// One by one: mark two, undo one, and the list reflects exactly one.
+    func testSwipeReviewMarksAndUndoes() throws {
+        let app = launch(["-skip-onboarding", "-auto-scan", "-tab", "review", "-category", "screenshots"])
+
+        let oneByOne = app.buttons["review.oneByOne"]
+        XCTAssertTrue(oneByOne.waitForExistence(timeout: 20))
+        oneByOne.tap()
+
+        let deleteButton = app.buttons["swipe.delete"]
+        XCTAssertTrue(deleteButton.waitForExistence(timeout: 5))
+        deleteButton.tap()
+        deleteButton.tap()
+        app.buttons["Undo"].tap()
+        app.buttons["swipe.done"].tap()
+
+        waitForLabel(app.buttons["review.delete"], "Delete 1", timeout: 5)
     }
 }

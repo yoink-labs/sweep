@@ -20,8 +20,12 @@ struct SweepApp: App {
         let photos: PhotoLibraryProviding = isUITesting
             ? PreviewPhotoLibraryService()
             : PhotoLibraryService()
+        let scanner: LibraryScanning = isUITesting ? PreviewScanner() : PhotoKitScanner()
+        let thumbnails: ThumbnailProviding = isUITesting ? PreviewThumbnails() : PhotoKitThumbnails()
         #else
         let photos: PhotoLibraryProviding = PhotoLibraryService()
+        let scanner: LibraryScanning = PhotoKitScanner()
+        let thumbnails: ThumbnailProviding = PhotoKitThumbnails()
         #endif
 
         _model = State(
@@ -29,6 +33,8 @@ struct SweepApp: App {
                 photos: photos,
                 storage: DeviceStorageService(),
                 purchases: StoreKitPurchasesService(),
+                scanner: scanner,
+                thumbnails: thumbnails,
                 defaults: defaults,
                 onboardingOverride: onboardingOverride
             )

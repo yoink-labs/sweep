@@ -22,6 +22,8 @@ final class AppModel {
     private let storageReader: DeviceStorageProviding
     private let defaults: UserDefaults
     let purchases: PurchasesService
+    let scan: ScanModel
+    let thumbnails: ThumbnailProviding
 
     private static let onboardingKey = "sweep.onboarding.completed"
 
@@ -32,19 +34,26 @@ final class AppModel {
         photos: PhotoLibraryProviding,
         storage: DeviceStorageProviding,
         purchases: PurchasesService,
+        scanner: LibraryScanning = PhotoKitScanner(),
+        thumbnails: ThumbnailProviding? = nil,
         defaults: UserDefaults = .standard,
         onboardingOverride: Bool? = nil
     ) {
         self.photos = photos
         self.storageReader = storage
         self.purchases = purchases
+        self.scan = ScanModel(scanner: scanner)
+        self.thumbnails = thumbnails ?? PhotoKitThumbnails()
         self.defaults = defaults
         self.hasCompletedOnboarding = onboardingOverride
             ?? defaults.bool(forKey: Self.onboardingKey)
 
         photos.onLibraryChange = { [weak self] in
             guard let self else { return }
-            Task { await self.refresh() }
+            Task {
+                await self.refresh()
+                await self.scan.reconcileWithLibrary()
+            }
         }
     }
 
@@ -74,6 +83,11 @@ final class AppModel {
         storage = snapshot
         library = summary
         lastRefreshed = .now
+
+        // If access was turned off in Settings, forget what was found.
+        if !summary.access.canRead, scan.hasResult || scan.isScanning {
+            scan.reset()
+        }
     }
 
     /// Shows the system photo prompt and picks up whatever access results.

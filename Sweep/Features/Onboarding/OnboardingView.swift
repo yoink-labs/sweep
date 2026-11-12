@@ -75,12 +75,8 @@ struct OnboardingView: View {
         HStack(spacing: Space.x2) {
             SweepMark(size: 19)
             Text("Sweep")
-                .sweepAnnotation(SweepColor.paperDim)
-            Rectangle()
-                .fill(SweepColor.hairline)
-                .frame(width: 22, height: 0.75)
-            Text("On-device")
-                .sweepAnnotation()
+                .font(SweepFont.serif(.title3))
+                .foregroundStyle(SweepColor.paper)
 
             Spacer(minLength: Space.x2)
 
@@ -88,7 +84,8 @@ struct OnboardingView: View {
                 finish()
             } label: {
                 Text(isLastPage ? "Not now" : "Skip")
-                    .sweepAnnotation(SweepColor.paperDim)
+                    .font(SweepFont.text(.body, weight: .medium))
+                    .foregroundStyle(SweepColor.paperDim)
                     .frame(minWidth: LayoutMetrics.minTapTarget, minHeight: LayoutMetrics.minTapTarget, alignment: .trailing)
             }
             .buttonStyle(.plain)
@@ -99,28 +96,11 @@ struct OnboardingView: View {
     // MARK: Diagram
 
     private func diagramPanel(diagramHeight: CGFloat) -> some View {
-        Plate(padding: Space.x4, showsCorners: true, fill: SweepColor.paper.opacity(0.018)) {
-            VStack(alignment: .leading, spacing: Space.x3) {
-                HStack {
-                    Text(pages[page].figure)
-                        .sweepAnnotation(SweepColor.paperDim)
-                    Spacer()
-                    Text(pages[page].figureNote)
-                        .sweepAnnotation()
-                }
-                .padding(.top, Space.x2)
-
-                BlueprintDiagram(kind: pages[page].diagram)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: diagramHeight)
-
-                HStack {
-                    Text("Drawn from this iPhone")
-                        .sweepAnnotation()
-                    Spacer()
-                }
-            }
-        }
+        BlueprintDiagram(kind: pages[page].diagram)
+            .frame(maxWidth: .infinity)
+            .frame(height: diagramHeight)
+            .padding(Space.x4)
+            .background(SweepColor.paper.opacity(0.03), in: RoundedRectangle(cornerRadius: Radius.plate, style: .continuous))
         .animation(reduceMotion ? nil : Motion.glide, value: page)
     }
 
@@ -161,8 +141,6 @@ struct OnboardingView: View {
                     .frame(width: index == page ? 26 : 10, height: index == page ? 2 : 1)
             }
             Spacer()
-            Text(String(format: "%02d / %02d", page + 1, pages.count))
-                .sweepAnnotation(SweepColor.paperFaint)
         }
         .frame(height: 12)
         .animation(reduceMotion ? nil : Motion.snap, value: page)
@@ -174,7 +152,6 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: Space.x3) {
             SweepButton(
                 title: primaryTitle,
-                detail: isLastPage ? nil : "Next",
                 systemImage: isLastPage ? "checkmark" : nil,
                 isEnabled: !isRequesting
             ) {
@@ -221,30 +198,22 @@ struct OnboardingView: View {
 }
 
 private struct OnboardingPage {
-    let figure: String
-    let figureNote: String
     let title: String
     let body: String
     let diagram: BlueprintDiagram.Kind
 
     static let all: [OnboardingPage] = [
         OnboardingPage(
-            figure: "Fig. A — the survey",
-            figureNote: "Scale 1:1",
             title: "Your phone,\nwith room to breathe.",
             body: "Duplicates, near-identical shots, screenshots and oversized videos pile up quietly. Sweep surveys what is there and shows you what is safe to clear.",
             diagram: .survey
         ),
         OnboardingPage(
-            figure: "Fig. B — the comparison",
-            figureNote: "On device",
             title: "Every photo compared.\nOn this iPhone.",
             body: "The comparison runs here, with Apple's Vision framework. There is no account, no upload, and no server that could see your library.",
             diagram: .compare
         ),
         OnboardingPage(
-            figure: "Fig. C — the decision",
-            figureNote: "Yours",
             title: "You keep\nthe last word.",
             body: "Review the suggestions, change the pick, undo a swipe. Deletions go through the same confirmation iOS shows in Photos, and stay in Recently Deleted for 30 days.",
             diagram: .review
@@ -358,11 +327,6 @@ struct BlueprintDiagram: View {
             .stroke(SweepColor.paper.opacity(0.34), lineWidth: 0.75)
             .frame(width: 340, height: 290)
 
-            Text("128 GB")
-                .font(SweepFont.mono(size: 9, weight: .medium))
-                .tracking(0.8)
-                .foregroundStyle(SweepColor.paperFaint)
-                .position(x: 306, y: 262)
 
             // Two prints lifting out of the chassis.
             printPlate(width: 64, height: 82)

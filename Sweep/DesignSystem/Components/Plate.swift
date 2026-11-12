@@ -148,10 +148,12 @@ struct LedgerRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.x3) {
-            Text(index)
-                .font(SweepFont.mono(.caption2, weight: .medium))
-                .foregroundStyle(SweepColor.paperFaint)
-                .frame(width: 18, alignment: .leading)
+            if !index.isEmpty {
+                Text(index)
+                    .font(SweepFont.mono(.caption2, weight: .medium))
+                    .foregroundStyle(SweepColor.paperFaint)
+                    .frame(width: 18, alignment: .leading)
+            }
 
             Text(title)
                 .font(SweepFont.serif(.body))

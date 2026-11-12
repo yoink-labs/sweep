@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The one action shape. A plate, not a pill. Primary is bare paper with ink
-/// lettering, like a stamp on the drawing.
+/// The one action shape: a continuous rounded slab. Primary is paper with ink
+/// lettering; danger is the warm signal, used only for deleting.
 struct SweepButton: View {
     enum Kind {
         case primary
@@ -34,29 +34,25 @@ struct SweepButton: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
 
-                Spacer(minLength: Space.x2)
-
                 if let detail {
+                    Spacer(minLength: Space.x2)
                     Text(detail)
-                        .font(SweepFont.mono(.caption2, weight: .medium))
-                        .opacity(0.62)
+                        .font(SweepFont.text(.subheadline, weight: .medium))
+                        .monospacedDigit()
+                        .opacity(0.7)
+                        .lineLimit(1)
                 }
 
-                if kind != .quiet {
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .accessibilityHidden(true)
-                }
             }
             .foregroundStyle(foreground)
             .padding(.horizontal, Space.x5)
-            .frame(minHeight: 54)
-            .background(background)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(background, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
             .overlay {
-                Rectangle()
-                    .strokeBorder(border, lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                    .strokeBorder(border, lineWidth: 1)
             }
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
         }
         .buttonStyle(PressPlateStyle())
         .disabled(!isEnabled)
@@ -64,11 +60,11 @@ struct SweepButton: View {
         .accessibilityLabel(title)
     }
 
-    @ViewBuilder
-    private var background: some View {
+    private var background: Color {
         switch kind {
         case .primary: SweepColor.paper
-        case .secondary, .danger: Color.clear
+        case .secondary: SweepColor.blue
+        case .danger: SweepColor.vermilion
         case .quiet: Color.clear
         }
     }
@@ -77,7 +73,7 @@ struct SweepButton: View {
         switch kind {
         case .primary: SweepColor.ink
         case .secondary: SweepColor.paper
-        case .danger: SweepColor.vermilion
+        case .danger: Color(hex: 0x1A0703)
         case .quiet: SweepColor.paperDim
         }
     }
@@ -86,14 +82,14 @@ struct SweepButton: View {
         switch kind {
         case .primary: .clear
         case .secondary: SweepColor.hairline
-        case .danger: SweepColor.vermilion.opacity(0.45)
+        case .danger: .clear
         case .quiet: .clear
         }
     }
 }
 
 struct PressPlateStyle: ButtonStyle {
-    var scale: CGFloat = 0.995
+    var scale: CGFloat = 0.97
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -103,7 +99,7 @@ struct PressPlateStyle: ButtonStyle {
     }
 }
 
-/// A square tool button on the top rail. Hairline, never a bubble.
+/// A round tool button.
 struct SweepIconButton: View {
     let systemName: String
     let label: String
@@ -119,12 +115,9 @@ struct SweepIconButton: View {
             Image(systemName: systemName)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(tint)
-                .frame(width: 40, height: 40)
-                .overlay {
-                    Rectangle()
-                        .strokeBorder(SweepColor.hairline, lineWidth: 0.75)
-                }
-                .contentShape(Rectangle())
+                .frame(width: 44, height: 44)
+                .background(SweepColor.paper.opacity(0.06), in: Circle())
+                .contentShape(Circle())
         }
         .buttonStyle(PressPlateStyle())
         .disabled(!isEnabled)

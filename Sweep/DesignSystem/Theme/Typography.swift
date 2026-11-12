@@ -43,11 +43,10 @@ extension View {
             .lineSpacing(4)
     }
 
-    /// A drafting annotation. Short, uppercase, widely tracked, small.
+    /// A quiet caption. Sentence case, untracked: labels say what a thing
+    /// is, they do not decorate it.
     func sweepAnnotation(_ color: Color = SweepColor.paperFaint) -> some View {
-        font(SweepFont.mono(.caption2, weight: .medium))
-            .tracking(1.3)
-            .textCase(.uppercase)
+        font(SweepFont.text(.footnote))
             .foregroundStyle(color)
     }
 

@@ -12,12 +12,50 @@ extension UIColor {
     }
 }
 
+/// What the phone's own screen shows: one ring and one number.
+struct HeroReadout: Equatable {
+    var fraction: Double
+    var parts: ByteParts
+    var label: String
+    var ringColor: Color
+
+    static func storage(_ storage: StorageSnapshot) -> HeroReadout {
+        HeroReadout(
+            fraction: storage.isAvailable ? storage.usedFraction : 0,
+            parts: ByteFormat.parts(storage.isAvailable ? storage.freeBytes : nil),
+            label: "free",
+            ringColor: SweepColor.cyan
+        )
+    }
+
+    static func scanning(_ fraction: Double) -> HeroReadout {
+        let percent = Int((min(1, max(0, fraction)) * 100).rounded())
+        return HeroReadout(
+            fraction: Double(percent) / 100,
+            parts: ByteParts(value: "\(percent)", unit: "%", isUnknown: false),
+            label: "scanning",
+            ringColor: SweepColor.cyan
+        )
+    }
+
+    static func found(_ bytes: Int64, storage: StorageSnapshot) -> HeroReadout {
+        HeroReadout(
+            fraction: storage.totalBytes > 0 ? max(0.02, ByteFormat.fraction(bytes, of: storage.totalBytes)) : 0,
+            parts: ByteFormat.parts(bytes),
+            label: "to review",
+            ringColor: SweepColor.vermilion
+        )
+    }
+
+    var key: String { "\(fraction)-\(parts.combined)-\(label)" }
+}
+
 /// Draws the textures used by the 3D plate: the phone's readout screen, the
 /// cyanotype photographs peeling out of it, and the luminous rim around the
 /// chassis. All of it is generated, so there is no asset pipeline.
 enum HeroArtRenderer {
     static func screen(
-        storage: StorageSnapshot,
+        readout: HeroReadout,
         size: CGSize,
         cutout: DeviceProfile.Cutout,
         showsHinge: Bool,
@@ -70,14 +108,15 @@ enum HeroArtRenderer {
             cg.addArc(center: center, radius: radius, startAngle: 0, endAngle: 2 * .pi, clockwise: false)
             cg.strokePath()
 
-            if storage.isAvailable, storage.usedFraction > 0 {
+            let ringColor = UIColor(readout.ringColor)
+            if readout.fraction > 0 {
                 let start = -CGFloat.pi / 2
-                let end = start + CGFloat(storage.usedFraction) * 2 * .pi
+                let end = start + CGFloat(min(1, readout.fraction)) * 2 * .pi
                 cg.saveGState()
-                cg.setShadow(offset: .zero, blur: 22, color: UIColor(hex: 0x9BE8FF).withAlphaComponent(0.55).cgColor)
+                cg.setShadow(offset: .zero, blur: 22, color: ringColor.withAlphaComponent(0.55).cgColor)
                 cg.setLineWidth(trackWidth)
                 cg.setLineCap(.round)
-                cg.setStrokeColor(UIColor(hex: 0x9BE8FF).cgColor)
+                cg.setStrokeColor(ringColor.cgColor)
                 cg.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: false)
                 cg.strokePath()
                 cg.restoreGState()
@@ -87,7 +126,7 @@ enum HeroArtRenderer {
                 cg.fillEllipse(in: CGRect(x: head.x - 7, y: head.y - 7, width: 14, height: 14))
             }
 
-            let parts = ByteFormat.parts(storage.isAvailable ? storage.freeBytes : nil)
+            let parts = readout.parts
             let valueFont = monoFont(size: 104 * typeScale, weight: .medium)
             let unitFont = monoFont(size: 34 * typeScale, weight: .regular)
             let valueString = NSAttributedString(
@@ -107,12 +146,12 @@ enum HeroArtRenderer {
             unitString.draw(at: CGPoint(x: center.x - totalWidth / 2 + valueSize.width + 8, y: baseline - unitSize.height))
 
             drawCentred(
-                "FREE",
+                readout.label,
                 in: cg,
                 y: baseline + radius * 0.17,
                 font: monoFont(size: 28 * typeScale, weight: .medium),
-                color: UIColor(hex: 0x9BE8FF),
-                tracking: 5 * typeScale,
+                color: ringColor,
+                tracking: 1.5 * typeScale,
                 width: width
             )
 

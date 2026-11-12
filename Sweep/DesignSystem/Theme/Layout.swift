@@ -14,9 +14,10 @@ enum Space {
 }
 
 enum Radius {
-    /// Plates are nearly square: drafted, not extruded.
-    static let plate: CGFloat = 3
-    static let chip: CGFloat = 2
+    static let plate: CGFloat = 18
+    static let tile: CGFloat = 12
+    static let button: CGFloat = 18
+    static let chip: CGFloat = 8
     static let round: CGFloat = 999
 }
 
