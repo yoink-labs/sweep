@@ -2,17 +2,18 @@ import SceneKit
 import SwiftUI
 import UIKit
 
-/// A 3D exploded-view plate of the phone: the chassis, its real readout, and
-/// cyanotype photographs lifting out of it along thin leader lines. Built from
-/// SceneKit primitives, so there is no model file to keep in sync.
+/// A 3D exploded-view plate of the phone the app is running on: the chassis,
+/// its real readout, and cyanotype photographs lifting out of it along thin
+/// leader lines. The body shape, cutout and hinge come from `DeviceProfile`.
 struct PhoneHeroView: UIViewRepresentable {
     let storage: StorageSnapshot
     let library: LibrarySummary
+    let profile: DeviceProfile
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeCoordinator() -> PhoneHeroCoordinator {
-        PhoneHeroCoordinator()
+        PhoneHeroCoordinator(profile: profile)
     }
 
     func makeUIView(context: Context) -> SCNView {
@@ -45,10 +46,15 @@ final class PhoneHeroCoordinator: NSObject {
     let scene = SCNScene()
     let cameraNode = SCNNode()
 
+    private let profile: DeviceProfile
+    private let bodyWidth: CGFloat
+    private let bodyHeight: CGFloat
+    private let screenWidth: CGFloat
+    private let screenHeight: CGFloat
+
     private let world = SCNNode()
     private let phone = SCNNode()
     private let screenMaterial = SCNMaterial()
-    private let scanLine = SCNNode()
     private var plates: [SCNNode] = []
     private var plateRest: [SCNVector3] = []
     private var lastScreenKey = ""
@@ -56,7 +62,18 @@ final class PhoneHeroCoordinator: NSObject {
     private var hasPlayedIntro = false
     private weak var view: SCNView?
 
-    override init() {
+    init(profile: DeviceProfile) {
+        self.profile = profile
+
+        let scale = profile.modelScale
+        let width = 0.62 * scale
+        let height = min(0.62 * profile.portraitAspect, 1.26) * scale
+
+        self.bodyWidth = width
+        self.bodyHeight = height
+        self.screenWidth = width - 0.045
+        self.screenHeight = height - 0.07
+
         super.init()
         build()
     }
@@ -81,7 +98,14 @@ final class PhoneHeroCoordinator: NSObject {
         ].joined(separator: "-")
         guard key != lastScreenKey else { return }
         lastScreenKey = key
-        screenMaterial.diffuse.contents = HeroArtRenderer.screen(storage: storage, library: library)
+
+        let textureAspect = screenHeight / screenWidth
+        screenMaterial.diffuse.contents = HeroArtRenderer.screen(
+            storage: storage,
+            size: CGSize(width: 560, height: 560 * textureAspect),
+            cutout: profile.cutout,
+            showsHinge: profile.isOpen
+        )
         view?.setNeedsDisplay()
     }
 
@@ -190,7 +214,12 @@ final class PhoneHeroCoordinator: NSObject {
     private func buildPhone() {
         phone.position = SCNVector3(0, 0.01, 0)
 
-        let body = SCNBox(width: 0.62, height: 1.26, length: 0.052, chamferRadius: 0.036)
+        let body = SCNBox(
+            width: bodyWidth,
+            height: bodyHeight,
+            length: 0.052,
+            chamferRadius: bodyWidth * 0.09
+        )
         body.chamferSegmentCount = 10
 
         let chassis = SCNMaterial()
@@ -210,8 +239,8 @@ final class PhoneHeroCoordinator: NSObject {
         body.materials = [chassis, back, chassis, chassis, chassis, chassis]
         phone.addChildNode(SCNNode(geometry: body))
 
-        let screen = SCNPlane(width: 0.575, height: 1.19)
-        screen.cornerRadius = 0.03
+        let screen = SCNPlane(width: screenWidth, height: screenHeight)
+        screen.cornerRadius = min(screenWidth, screenHeight) * 0.05
         screenMaterial.lightingModel = .constant
         screenMaterial.diffuse.contents = UIColor.black
         screenMaterial.isDoubleSided = false
@@ -222,10 +251,19 @@ final class PhoneHeroCoordinator: NSObject {
         phone.addChildNode(screenNode)
 
         // A luminous rim, drawn as a texture so it stays crisp at any size.
-        let rimPlane = SCNPlane(width: 0.63, height: 1.27)
+        let rimPlaneWidth = bodyWidth + 0.008
+        let rimPlaneHeight = bodyHeight + 0.008
+        let rimPlane = SCNPlane(width: rimPlaneWidth, height: rimPlaneHeight)
         let rimMaterial = SCNMaterial()
         rimMaterial.lightingModel = .constant
-        rimMaterial.diffuse.contents = HeroArtRenderer.rim()
+        rimMaterial.diffuse.contents = HeroArtRenderer.rim(
+            size: CGSize(
+                width: 620,
+                height: 620 * (rimPlaneHeight / rimPlaneWidth)
+            ),
+            corner: 620 * 0.089,
+            showsHinge: profile.isOpen
+        )
         rimMaterial.blendMode = .add
         rimMaterial.isDoubleSided = true
         rimMaterial.writesToDepthBuffer = false
@@ -235,60 +273,7 @@ final class PhoneHeroCoordinator: NSObject {
         rimNode.renderingOrder = 30
         phone.addChildNode(rimNode)
 
-        buildScanLine()
         world.addChildNode(phone)
-    }
-
-    private func buildScanLine() {
-        let line = SCNPlane(width: 0.55, height: 0.0018)
-        let lineMaterial = SCNMaterial()
-        lineMaterial.lightingModel = .constant
-        lineMaterial.diffuse.contents = UIColor(hex: 0x9BE8FF)
-        lineMaterial.emission.contents = UIColor(hex: 0x9BE8FF, alpha: 0.32)
-        lineMaterial.blendMode = .add
-        lineMaterial.writesToDepthBuffer = false
-        line.materials = [lineMaterial]
-
-        scanLine.addChildNode(SCNNode(geometry: line))
-        scanLine.position = SCNVector3(0, -0.40, 0.0305)
-        scanLine.renderingOrder = 40
-
-        let glowPlane = SCNPlane(width: 0.6, height: 0.07)
-        let glowMaterial = SCNMaterial()
-        glowMaterial.lightingModel = .constant
-        glowMaterial.diffuse.contents = Self.scanGlowImage()
-        glowMaterial.blendMode = .add
-        glowMaterial.writesToDepthBuffer = false
-        glowPlane.materials = [glowMaterial]
-        let glowNode = SCNNode(geometry: glowPlane)
-        glowNode.position = SCNVector3(0, 0, -0.0005)
-        glowNode.renderingOrder = 39
-        scanLine.addChildNode(glowNode)
-
-        phone.addChildNode(scanLine)
-    }
-
-    private static func scanGlowImage() -> UIImage {
-        let size = CGSize(width: 320, height: 64)
-        return UIGraphicsImageRenderer(size: size).image { context in
-            let cg = context.cgContext
-            let gradient = CGGradient(
-                colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                colors: [
-                    UIColor(hex: 0x9BE8FF, alpha: 0).cgColor,
-                    UIColor(hex: 0x9BE8FF, alpha: 0.08).cgColor,
-                    UIColor(hex: 0x9BE8FF, alpha: 0.08).cgColor,
-                    UIColor(hex: 0x9BE8FF, alpha: 0).cgColor,
-                ] as CFArray,
-                locations: [0, 0.4, 0.6, 1]
-            )!
-            cg.drawLinearGradient(
-                gradient,
-                start: CGPoint(x: 0, y: 0),
-                end: CGPoint(x: 0, y: size.height),
-                options: []
-            )
-        }
     }
 
     private func buildPlates() {
@@ -303,6 +288,10 @@ final class PhoneHeroCoordinator: NSObject {
             Spec(position: SCNVector3(0.44, -0.43, 0.22), rotation: SCNVector3(0.02, -0.30, 0.05)),
         ]
 
+        let xScale = Float(bodyWidth / 0.62)
+        let yScale = Float(bodyHeight / 1.26)
+        let plateScale: CGFloat = profile.isFoldable ? 0.88 : 1
+
         let rodMaterial = SCNMaterial()
         rodMaterial.lightingModel = .constant
         rodMaterial.diffuse.contents = UIColor(hex: 0x9BE8FF, alpha: 0.55)
@@ -311,26 +300,32 @@ final class PhoneHeroCoordinator: NSObject {
         rodMaterial.writesToDepthBuffer = false
 
         for (index, spec) in specs.enumerated() {
-            let plate = SCNPlane(width: 0.30, height: 0.386)
+            let plate = SCNPlane(width: 0.30 * plateScale, height: 0.386 * plateScale)
             let material = SCNMaterial()
             material.lightingModel = .constant
             material.diffuse.contents = HeroArtRenderer.photograph(index: index)
             material.isDoubleSided = true
             plate.materials = [material]
 
+            let position = SCNVector3(
+                spec.position.x * xScale,
+                spec.position.y * yScale,
+                spec.position.z
+            )
+
             let node = SCNNode(geometry: plate)
-            node.position = spec.position
+            node.position = position
             node.eulerAngles = spec.rotation
             world.addChildNode(node)
             plates.append(node)
-            plateRest.append(spec.position)
+            plateRest.append(position)
 
             let anchor = SCNVector3(
-                spec.position.x > 0 ? 0.30 : -0.30,
-                spec.position.y * 0.62,
+                position.x > 0 ? Float(bodyWidth / 2) : Float(-bodyWidth / 2),
+                position.y * 0.62,
                 0.01
             )
-            let target = SCNVector3(spec.position.x, spec.position.y, spec.position.z - 0.01)
+            let target = SCNVector3(position.x, position.y, position.z - 0.01)
             world.addChildNode(Self.leader(from: anchor, to: target, material: rodMaterial))
 
             let dot = SCNNode(geometry: SCNSphere(radius: 0.006))
@@ -409,15 +404,6 @@ final class PhoneHeroCoordinator: NSObject {
     private func startIdleMotion(delay: TimeInterval = 0) {
         guard motionEnabled else { return }
 
-        let scanUp = SCNAction.moveBy(x: 0, y: 0.78, z: 0, duration: 3.6)
-        scanUp.timingMode = .easeInEaseOut
-        let scanDown = SCNAction.moveBy(x: 0, y: -0.78, z: 0, duration: 3.6)
-        scanDown.timingMode = .easeInEaseOut
-        scanLine.runAction(
-            .repeatForever(.sequence([scanUp, scanDown])),
-            forKey: "scan"
-        )
-
         let sway = SCNAction.sequence([
             .rotateBy(x: 0, y: 0.05, z: 0, duration: 6),
             .rotateBy(x: 0, y: -0.10, z: 0, duration: 12),
@@ -444,7 +430,6 @@ final class PhoneHeroCoordinator: NSObject {
 
     private func stopIdleMotion() {
         phone.removeAction(forKey: "sway")
-        scanLine.removeAction(forKey: "scan")
         for plate in plates {
             plate.removeAction(forKey: "bob")
             plate.removeAction(forKey: "turn")

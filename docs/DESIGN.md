@@ -143,16 +143,30 @@ mono annotations. Presentation background is the blueprint, never a white sheet.
 
 `PhoneHeroView` is SceneKit, built from primitives:
 
-- a dark glass chassis with a luminous cyan rim,
-- a screen texture drawn from real readings (free bytes, total, library counts),
+- a dark glass chassis with a luminous cyan rim, shaped like the device the app
+  is running on,
+- a screen texture drawn from the real free-space reading,
 - three cyanotype landscape prints floating on thin leader lines,
-- a horizontal scan line with a soft glow, confined to the middle of the screen,
 - cyan key light, a weak warm rim, and bloom kept low.
 
-Idle motion is a slow sway, print bob and scan sweep. Reduce Motion freezes the
-rig on a composed frame. Tapping the plate pulses the prints and gives a light
-haptic. The view never carries essential text alone; the same values exist in
-the ledger below.
+**It is the phone in your hand.** `DeviceProfile` resolves the active display's
+long/short aspect (never a table of device sizes), the foldable's open/closed
+state, and the machine identifier when it is one we know:
+
+| Device | Chassis | Cutout | Caption |
+| --- | --- | --- | --- |
+| iPhone slab | 2.0–2.2 : 1 tall | Dynamic Island, or a notch on iPhone 11–14 / SE without one | the real name when known, otherwise "this iPhone" |
+| iPhone Duo, open | 1.42 : 1, wide | none (under-display camera) | "iPhone Duo, open" |
+| iPhone Duo, cover | 1.45 : 1, narrow | corner camera punch-hole | "iPhone Duo, cover" |
+
+The open Duo also breaks the rim at the top and bottom centre and adds a faint
+screen crease. The shape is a heuristic, not a device table: an unknown future
+phone still gets the right proportions, and an unknown name stays honest.
+
+Idle motion is a slow sway and print bob. Reduce Motion freezes the rig on a
+composed frame. Tapping the plate pulses the prints and gives a light haptic.
+The view never carries essential text alone; the same values exist in the ledger
+below.
 
 ## Copy
 
