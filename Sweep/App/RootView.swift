@@ -20,7 +20,7 @@ struct RootView: View {
             }
         }
         .task {
-            app.refresh()
+            await app.refresh()
         }
         .animation(Motion.settle, value: app.hasCompletedOnboarding)
     }

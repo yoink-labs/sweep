@@ -25,6 +25,9 @@ final class AppModel {
 
     private static let onboardingKey = "sweep.onboarding.completed"
 
+    /// Coalesces overlapping refreshes: only the newest result is published.
+    private var refreshGeneration = 0
+
     init(
         photos: PhotoLibraryProviding,
         storage: DeviceStorageProviding,
@@ -38,6 +41,11 @@ final class AppModel {
         self.defaults = defaults
         self.hasCompletedOnboarding = onboardingOverride
             ?? defaults.bool(forKey: Self.onboardingKey)
+
+        photos.onLibraryChange = { [weak self] in
+            guard let self else { return }
+            Task { await self.refresh() }
+        }
     }
 
     // MARK: Access
@@ -52,17 +60,26 @@ final class AppModel {
 
     // MARK: Actions
 
-    /// Re-reads the device and the library. Both are cheap, real readings.
-    func refresh() {
-        storage = storageReader.snapshot()
-        library = photos.summary()
+    /// Re-reads the device and the library. The storage read is instant; the
+    /// PhotoKit counts are fetched off the main actor.
+    func refresh() async {
+        refreshGeneration += 1
+        let generation = refreshGeneration
+
+        let snapshot = storageReader.snapshot()
+        let summary = await photos.summary()
+
+        guard generation == refreshGeneration else { return }
+
+        storage = snapshot
+        library = summary
         lastRefreshed = .now
     }
 
     /// Shows the system photo prompt and picks up whatever access results.
     func requestPhotoAccess() async {
         _ = await photos.requestAccess()
-        refresh()
+        await refresh()
     }
 
     func presentLimitedPicker() {

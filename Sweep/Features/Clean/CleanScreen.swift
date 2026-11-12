@@ -18,16 +18,16 @@ struct CleanScreen: View {
                         title: "Library",
                         refreshLabel: "Refresh library"
                     ) {
-                        app.refresh()
+                        Task { await app.refresh() }
                     }
 
                     if app.canReadLibrary {
-                            summary(isWide: isWide)
-                            categorySection(isWide: isWide)
-                            scanNote
-                        } else {
-                            accessSheet
-                        }
+                        summary(isWide: isWide)
+                        categorySection(isWide: isWide)
+                        scanNote
+                    } else {
+                        accessSheet
+                    }
                 }
                 .padding(.horizontal, LayoutMetrics.pageMargin)
                 .padding(.top, Space.x2)
@@ -38,7 +38,7 @@ struct CleanScreen: View {
             .scrollIndicators(.hidden)
             .defaultScrollAnchor(.top)
             .refreshable {
-                app.refresh()
+                await app.refresh()
             }
         }
         .sheet(isPresented: $showsPrimer) {

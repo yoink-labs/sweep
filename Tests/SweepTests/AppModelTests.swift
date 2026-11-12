@@ -22,12 +22,12 @@ import Testing
         return (model, photos, storage, defaults, suite)
     }
 
-    @Test func refreshReadsDeviceAndLibrary() {
+    @Test func refreshReadsDeviceAndLibrary() async {
         let (model, _, _, defaults, suite) = makeModel()
         defer { defaults.removePersistentDomain(forName: suite) }
 
         #expect(!model.storage.isAvailable)
-        model.refresh()
+        await model.refresh()
 
         #expect(model.storage.isAvailable)
         #expect(model.storage.freeBytes == 25_000)
@@ -48,11 +48,11 @@ import Testing
         #expect(model.canReadLibrary)
     }
 
-    @Test func limitedAccessStillReads() {
+    @Test func limitedAccessStillReads() async {
         let (model, _, _, defaults, suite) = makeModel(access: .limited)
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        model.refresh()
+        await model.refresh()
         #expect(model.canReadLibrary)
         #expect(model.library.access.isLimited)
     }
@@ -86,6 +86,66 @@ import Testing
 
         #expect(photos.didPresentLimitedPicker)
         #expect(photos.didOpenSettings)
+    }
+
+    @Test func aLibraryChangeRefreshesTheCounts() async {
+        let (model, photos, _, defaults, suite) = makeModel()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        await model.refresh()
+        #expect(model.library.photoCount == 10)
+
+        photos.summaryValue = LibrarySummary(
+            photoCount: 44,
+            videoCount: 9,
+            screenshotCount: 6,
+            access: .authorized,
+            capturedAt: .now
+        )
+        photos.simulateLibraryChange()
+
+        let updated = await waitUntil { model.library.photoCount == 44 }
+        #expect(updated)
+        #expect(model.library.videoCount == 9)
+    }
+
+    @Test func newerRefreshWinsOverAnOlderOne() async {
+        let (model, photos, _, defaults, suite) = makeModel()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        photos.summaryValue = LibrarySummary(
+            photoCount: 10,
+            videoCount: 0,
+            screenshotCount: 0,
+            access: .authorized,
+            capturedAt: .now
+        )
+        await model.refresh()
+
+        photos.summaryValue = LibrarySummary(
+            photoCount: 50,
+            videoCount: 0,
+            screenshotCount: 0,
+            access: .authorized,
+            capturedAt: .now
+        )
+        await model.refresh()
+        #expect(model.library.photoCount == 50)
+    }
+
+    /// Polls the main actor instead of sleeping on a fixed deadline, so the
+    /// change notification's unstructured task can run.
+    private func waitUntil(
+        timeout: Duration = .seconds(2),
+        _ condition: @MainActor () -> Bool
+    ) async -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now + timeout
+        while clock.now < deadline {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return condition()
     }
 
     @Test func noProductsMeansNoSupportRow() async {

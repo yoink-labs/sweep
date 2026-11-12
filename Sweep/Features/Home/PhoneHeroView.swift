@@ -240,11 +240,11 @@ final class PhoneHeroCoordinator: NSObject {
     }
 
     private func buildScanLine() {
-        let line = SCNPlane(width: 0.55, height: 0.0022)
+        let line = SCNPlane(width: 0.55, height: 0.0018)
         let lineMaterial = SCNMaterial()
         lineMaterial.lightingModel = .constant
         lineMaterial.diffuse.contents = UIColor(hex: 0x9BE8FF)
-        lineMaterial.emission.contents = UIColor(hex: 0x9BE8FF, alpha: 0.65)
+        lineMaterial.emission.contents = UIColor(hex: 0x9BE8FF, alpha: 0.32)
         lineMaterial.blendMode = .add
         lineMaterial.writesToDepthBuffer = false
         line.materials = [lineMaterial]
@@ -276,8 +276,8 @@ final class PhoneHeroCoordinator: NSObject {
                 colorsSpace: CGColorSpaceCreateDeviceRGB(),
                 colors: [
                     UIColor(hex: 0x9BE8FF, alpha: 0).cgColor,
-                    UIColor(hex: 0x9BE8FF, alpha: 0.16).cgColor,
-                    UIColor(hex: 0x9BE8FF, alpha: 0.16).cgColor,
+                    UIColor(hex: 0x9BE8FF, alpha: 0.08).cgColor,
+                    UIColor(hex: 0x9BE8FF, alpha: 0.08).cgColor,
                     UIColor(hex: 0x9BE8FF, alpha: 0).cgColor,
                 ] as CFArray,
                 locations: [0, 0.4, 0.6, 1]

@@ -8,17 +8,29 @@ import UIKit
 @MainActor
 protocol PhotoLibraryProviding: AnyObject {
     var access: PhotoAccessState { get }
+
+    /// Called on the main actor whenever PhotoKit reports a library change.
+    var onLibraryChange: (@MainActor () -> Void)? { get set }
+
     func requestAccess() async -> PhotoAccessState
-    func summary() -> LibrarySummary
+    func summary() async -> LibrarySummary
     func presentLimitedPicker()
     func openSettings()
 }
 
-/// Reads PhotoKit on the main actor. Everything here is a cheap fetch or a
-/// count; decoding and Vision work live in the scan engine, off the main actor.
+/// Reads PhotoKit on the main actor, but counts assets off it. The counts are
+/// three fetches, which is cheap for a small library and not for a 50k one, so
+/// they never run on the main thread.
 @MainActor
 final class PhotoLibraryService: PhotoLibraryProviding {
+    var onLibraryChange: (@MainActor () -> Void)? {
+        didSet {
+            startObservingIfNeeded()
+        }
+    }
+
     private let library: PHPhotoLibrary
+    private var observer: ChangeObserver?
 
     init(library: PHPhotoLibrary = .shared()) {
         self.library = library
@@ -33,7 +45,7 @@ final class PhotoLibraryService: PhotoLibraryProviding {
         return PhotoAccessState(status)
     }
 
-    func summary() -> LibrarySummary {
+    func summary() async -> LibrarySummary {
         let state = access
         guard state.canRead else {
             return LibrarySummary(
@@ -45,13 +57,12 @@ final class PhotoLibraryService: PhotoLibraryProviding {
             )
         }
 
-        let photos = PHAsset.fetchAssets(with: .image, options: nil).count
-        let videos = PHAsset.fetchAssets(with: .video, options: nil).count
+        let counts = await Self.countLibrary()
 
         return LibrarySummary(
-            photoCount: photos,
-            videoCount: videos,
-            screenshotCount: screenshotCount(),
+            photoCount: counts.photos,
+            videoCount: counts.videos,
+            screenshotCount: counts.screenshots,
             access: state,
             capturedAt: .now
         )
@@ -67,15 +78,43 @@ final class PhotoLibraryService: PhotoLibraryProviding {
         UIApplication.shared.open(url)
     }
 
-    private func screenshotCount() -> Int {
-        let collections = PHAssetCollection.fetchAssetCollections(
-            with: .smartAlbum,
-            subtype: .smartAlbumScreenshots,
-            options: nil
-        )
-        guard let album = collections.firstObject else { return 0 }
-        return PHAsset.fetchAssets(in: album, options: nil).count
+    // MARK: Observation
+
+    private func startObservingIfNeeded() {
+        guard observer == nil else { return }
+        observer = ChangeObserver(library: library) { [weak self] in
+            self?.onLibraryChange?()
+        }
     }
+
+    // MARK: Counting, off the main actor
+
+    private struct LibraryCounts: Sendable {
+        let photos: Int
+        let videos: Int
+        let screenshots: Int
+    }
+
+    private nonisolated static func countLibrary() async -> LibraryCounts {
+        await Task.detached(priority: .userInitiated) {
+            let photos = PHAsset.fetchAssets(with: .image, options: nil).count
+            let videos = PHAsset.fetchAssets(with: .video, options: nil).count
+
+            let screenshots: Int = {
+                let collections = PHAssetCollection.fetchAssetCollections(
+                    with: .smartAlbum,
+                    subtype: .smartAlbumScreenshots,
+                    options: nil
+                )
+                guard let album = collections.firstObject else { return 0 }
+                return PHAsset.fetchAssets(in: album, options: nil).count
+            }()
+
+            return LibraryCounts(photos: photos, videos: videos, screenshots: screenshots)
+        }.value
+    }
+
+    // MARK: Helpers
 
     private static func topViewController() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes
@@ -88,6 +127,30 @@ final class PhotoLibraryService: PhotoLibraryProviding {
             controller = presented
         }
         return controller
+    }
+}
+
+/// Bridges PhotoKit's change callback to the main actor. Holding this object is
+/// what keeps the registration alive; its `deinit` unregisters.
+private final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver, @unchecked Sendable {
+    private let library: PHPhotoLibrary
+    private let onChange: @MainActor () -> Void
+
+    init(library: PHPhotoLibrary, onChange: @escaping @MainActor () -> Void) {
+        self.library = library
+        self.onChange = onChange
+        super.init()
+        library.register(self)
+    }
+
+    deinit {
+        library.unregisterChangeObserver(self)
+    }
+
+    func photoLibraryDidChange(_ changeInstance: PHChange) {
+        Task { @MainActor [weak self] in
+            self?.onChange()
+        }
     }
 }
 

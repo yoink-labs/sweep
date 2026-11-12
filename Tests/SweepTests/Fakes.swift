@@ -5,6 +5,7 @@ import Foundation
 final class FakePhotoLibrary: PhotoLibraryProviding {
     var access: PhotoAccessState
     var summaryValue: LibrarySummary
+    var onLibraryChange: (@MainActor () -> Void)?
     var requestResult: PhotoAccessState?
     private(set) var didPresentLimitedPicker = false
     private(set) var didOpenSettings = false
@@ -30,8 +31,14 @@ final class FakePhotoLibrary: PhotoLibraryProviding {
         return access
     }
 
-    func summary() -> LibrarySummary {
+    func summary() async -> LibrarySummary {
         summaryValue
+    }
+
+    /// Simulates PhotoKit's change notification so the refresh path can be
+    /// tested without a real library.
+    func simulateLibraryChange() {
+        onLibraryChange?()
     }
 
     func presentLimitedPicker() {

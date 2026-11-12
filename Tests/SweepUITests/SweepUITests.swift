@@ -54,7 +54,15 @@ final class SweepUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["home.headline"].waitForExistence(timeout: 15))
 
         let open = app.buttons["home.scanButton"]
-        XCTAssertTrue(open.exists)
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+
+        // The library reading arrives asynchronously; the primary action only
+        // becomes "Open the survey" once access is known.
+        let opened = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Open the survey"),
+            object: open
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 10), .completed)
         open.tap()
 
         XCTAssertTrue(app.staticTexts["What is on this iPhone."].waitForExistence(timeout: 5))

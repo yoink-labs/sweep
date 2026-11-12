@@ -15,7 +15,7 @@ and [`AGENTS.md`](../AGENTS.md) first.
 | Current milestone | Milestone 1 — photo scan, duplicate/similar groups, review and delete |
 | Next branch | `feat/m1-scan` (stacked on `feat/scaffold`) |
 | Builds | iOS 27.0 and 27.1 simulators, iPhone 17 + iPhone Duo |
-| Tests | 21 unit tests, 2 UI tests, all passing |
+| Tests | 23 unit tests, 2 UI tests, all passing |
 | Free-tier cost | £0 — no backend, no paid API, no analytics in this build |
 
 ## Milestones
@@ -89,14 +89,20 @@ and [`AGENTS.md`](../AGENTS.md) first.
 - [x] Permission states handled: not determined, authorized, limited, denied and
       restricted, with the limited-library picker and Settings fallback.
 - [x] Real device storage reading, real library counts, no invented numbers.
+- [x] Live library counts: `PhotoLibraryService` observes `PHPhotoLibrary`
+      changes (including the limited-library picker) and the model refreshes on
+      the main actor. The three PhotoKit fetches run in a detached task, so a
+      50k-item library cannot hitch launch or resume.
+- [x] The 3D screen carries only the gauge and the free reading; no
+      arm's-length captions.
 - [x] `PurchasesService` + StoreKit 2 implementation with **no products**, and
       `Resources/Sweep.storekit` with no products. Nothing is paywalled and no
       purchase UI appears while the product list is empty.
 - [x] App icon generated from `tools/GenerateAppIcon.swift`.
 - [x] Sample library generator + seeding script in `tools/`.
-- [x] 21 unit tests (byte formatting, storage maths, library summary, app model,
-      purchases hook) and 2 UI tests (onboarding → every tab; returning user →
-      survey).
+- [x] 23 unit tests (byte formatting, storage maths, library summary, app model
+      including the change-observer refresh path, purchases hook) and 2 UI tests
+      (onboarding → every tab; returning user → survey).
 - [x] `docs/DESIGN.md`, this plan, `THIRD_PARTY_NOTICES.md`.
 
 ## iPhone Duo design review

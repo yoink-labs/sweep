@@ -6,6 +6,7 @@ import Foundation
 @MainActor
 final class PreviewPhotoLibraryService: PhotoLibraryProviding {
     private(set) var access: PhotoAccessState
+    var onLibraryChange: (@MainActor () -> Void)?
 
     init(access: PhotoAccessState = .authorized) {
         self.access = access
@@ -15,7 +16,7 @@ final class PreviewPhotoLibraryService: PhotoLibraryProviding {
         access
     }
 
-    func summary() -> LibrarySummary {
+    func summary() async -> LibrarySummary {
         guard access.canRead else {
             return LibrarySummary(
                 photoCount: 0,

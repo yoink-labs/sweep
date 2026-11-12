@@ -43,7 +43,7 @@ struct SweepApp: App {
                 .tint(SweepColor.cyan)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
-                        model.refresh()
+                        Task { await model.refresh() }
                     }
                 }
         }

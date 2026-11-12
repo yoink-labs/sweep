@@ -69,7 +69,7 @@ struct HomeScreen: View {
             .scrollIndicators(.hidden)
             .defaultScrollAnchor(.top)
             .refreshable {
-                app.refresh()
+                await app.refresh()
             }
         }
         .sheet(isPresented: $showsPrimer) {
@@ -84,7 +84,7 @@ struct HomeScreen: View {
             title: "On-device",
             refreshLabel: "Refresh storage reading"
         ) {
-            app.refresh()
+            Task { await app.refresh() }
         }
     }
 
