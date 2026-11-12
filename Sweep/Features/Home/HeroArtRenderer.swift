@@ -20,7 +20,8 @@ enum HeroArtRenderer {
         storage: StorageSnapshot,
         size: CGSize,
         cutout: DeviceProfile.Cutout,
-        showsHinge: Bool
+        showsHinge: Bool,
+        hingeIsVertical: Bool
     ) -> UIImage {
         UIGraphicsImageRenderer(size: size).image { context in
             let cg = context.cgContext
@@ -49,12 +50,13 @@ enum HeroArtRenderer {
             // the whole reading, so it stays legible on the 3D phone.
             let center = CGPoint(x: width / 2, y: height * 0.54)
             let radius = min(width, height) * 0.33
-            let trackWidth = width * 0.046
+            let typeScale = radius / 185
+            let trackWidth = max(10, radius * 0.14)
 
             for index in 0..<60 {
                 let angle = CGFloat(index) / 60 * 2 * .pi
-                let inner = radius + width * 0.075
-                let outer = inner + (index.isMultiple(of: 5) ? width * 0.028 : width * 0.014)
+                let inner = radius + radius * 0.23
+                let outer = inner + (index.isMultiple(of: 5) ? radius * 0.15 : radius * 0.075)
                 cg.setStrokeColor(UIColor(hex: 0xEFE6D3, alpha: index.isMultiple(of: 5) ? 0.28 : 0.12).cgColor)
                 cg.setLineWidth(index.isMultiple(of: 5) ? 2 : 1.2)
                 cg.move(to: CGPoint(x: center.x + cos(angle) * inner, y: center.y + sin(angle) * inner))
@@ -86,8 +88,8 @@ enum HeroArtRenderer {
             }
 
             let parts = ByteFormat.parts(storage.isAvailable ? storage.freeBytes : nil)
-            let valueFont = monoFont(size: width * 0.186, weight: .medium)
-            let unitFont = monoFont(size: width * 0.061, weight: .regular)
+            let valueFont = monoFont(size: 104 * typeScale, weight: .medium)
+            let unitFont = monoFont(size: 34 * typeScale, weight: .regular)
             let valueString = NSAttributedString(
                 string: parts.value,
                 attributes: [.font: valueFont, .foregroundColor: UIColor(hex: 0xEFE6D3)]
@@ -100,24 +102,28 @@ enum HeroArtRenderer {
             let valueSize = valueString.size()
             let unitSize = unitString.size()
             let totalWidth = valueSize.width + 8 + unitSize.width
-            let baseline = center.y + valueSize.height / 2 - width * 0.032
+            let baseline = center.y + valueSize.height / 2 - radius * 0.17
             valueString.draw(at: CGPoint(x: center.x - totalWidth / 2, y: baseline - valueSize.height))
             unitString.draw(at: CGPoint(x: center.x - totalWidth / 2 + valueSize.width + 8, y: baseline - unitSize.height))
 
             drawCentred(
                 "FREE",
                 in: cg,
-                y: baseline + width * 0.032,
-                font: monoFont(size: width * 0.05, weight: .medium),
+                y: baseline + radius * 0.17,
+                font: monoFont(size: 28 * typeScale, weight: .medium),
                 color: UIColor(hex: 0x9BE8FF),
-                tracking: width * 0.009,
+                tracking: 5 * typeScale,
                 width: width
             )
 
             // A foldable's crease, kept faint enough not to cut the reading.
             if showsHinge {
                 cg.setFillColor(UIColor(hex: 0xEFE6D3, alpha: 0.045).cgColor)
-                cg.fill(CGRect(x: width / 2 - 0.5, y: 0, width: 1, height: height))
+                if hingeIsVertical {
+                    cg.fill(CGRect(x: width / 2 - 0.5, y: 0, width: 1, height: height))
+                } else {
+                    cg.fill(CGRect(x: 0, y: height / 2 - 0.5, width: width, height: 1))
+                }
             }
 
             drawSheen(in: cg, size: size)
@@ -275,7 +281,7 @@ enum HeroArtRenderer {
 
     // MARK: Rim
 
-    static func rim(size: CGSize, corner: CGFloat, showsHinge: Bool) -> UIImage {
+    static func rim(size: CGSize, corner: CGFloat, showsHinge: Bool, hingeIsVertical: Bool) -> UIImage {
         UIGraphicsImageRenderer(size: size).image { context in
             let cg = context.cgContext
             let rect = CGRect(x: 8, y: 8, width: size.width - 16, height: size.height - 16)
@@ -298,16 +304,30 @@ enum HeroArtRenderer {
             // the hinge, without drawing a line across the screen.
             if showsHinge {
                 let gapWidth = size.width * 0.055
-                for y in [CGFloat(0), size.height - 16] {
-                    cg.setFillColor(UIColor(hex: 0x061420).cgColor)
-                    cg.fill(CGRect(x: size.width / 2 - gapWidth / 2, y: y, width: gapWidth, height: 16))
-                    cg.setFillColor(UIColor(hex: 0xEFE6D3, alpha: 0.34).cgColor)
-                    cg.fill(CGRect(
-                        x: size.width / 2 - gapWidth * 0.42,
-                        y: y + 8,
-                        width: gapWidth * 0.84,
-                        height: 1.25
-                    ))
+                if hingeIsVertical {
+                    for y in [CGFloat(0), size.height - 16] {
+                        cg.setFillColor(UIColor(hex: 0x061420).cgColor)
+                        cg.fill(CGRect(x: size.width / 2 - gapWidth / 2, y: y, width: gapWidth, height: 16))
+                        cg.setFillColor(UIColor(hex: 0xEFE6D3, alpha: 0.34).cgColor)
+                        cg.fill(CGRect(
+                            x: size.width / 2 - gapWidth * 0.42,
+                            y: y + 8,
+                            width: gapWidth * 0.84,
+                            height: 1.25
+                        ))
+                    }
+                } else {
+                    for x in [CGFloat(0), size.width - 16] {
+                        cg.setFillColor(UIColor(hex: 0x061420).cgColor)
+                        cg.fill(CGRect(x: x, y: size.height / 2 - gapWidth / 2, width: 16, height: gapWidth))
+                        cg.setFillColor(UIColor(hex: 0xEFE6D3, alpha: 0.34).cgColor)
+                        cg.fill(CGRect(
+                            x: x + 8,
+                            y: size.height / 2 - gapWidth * 0.42,
+                            width: 1.25,
+                            height: gapWidth * 0.84
+                        ))
+                    }
                 }
             }
         }

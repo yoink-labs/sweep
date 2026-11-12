@@ -7,6 +7,7 @@ struct HomeScreen: View {
     @Environment(AppModel.self) private var app
 
     @State private var showsPrimer = false
+    @State private var heroIntro = HeroIntroState()
     @ScaledMetric(relativeTo: .largeTitle) private var headlineSize: CGFloat = 46
 
     let onOpenClean: () -> Void
@@ -130,8 +131,8 @@ struct HomeScreen: View {
             ZStack {
                 SurveyReticle()
 
-                PhoneHeroView(storage: app.storage, library: app.library, profile: profile)
-                    .id(profile)
+                PhoneHeroView(storage: app.storage, library: app.library, profile: profile, introState: heroIntro)
+                    .id(profile.heroIdentity)
                     .padding(.horizontal, Space.x4)
                     .padding(.vertical, Space.x6)
             }

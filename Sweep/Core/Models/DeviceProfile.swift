@@ -24,6 +24,8 @@ struct DeviceProfile: Equatable, Hashable, Sendable {
     let screenShortSide: CGFloat
     let isFoldable: Bool
     let isOpen: Bool
+    /// Whether the active display is wider than it is tall.
+    let isLandscape: Bool
     let cutout: Cutout
 
     static let fallback = DeviceProfile(
@@ -32,6 +34,7 @@ struct DeviceProfile: Equatable, Hashable, Sendable {
         screenShortSide: 402,
         isFoldable: false,
         isOpen: false,
+        isLandscape: false,
         cutout: .island
     )
 
@@ -47,6 +50,26 @@ struct DeviceProfile: Equatable, Hashable, Sendable {
     /// tall slab.
     var modelScale: CGFloat {
         isFoldable ? 1.15 : 1
+    }
+
+    /// Only an open foldable is drawn in the display's orientation. Slabs and
+    /// the closed cover are always portrait, like a phone in the hand.
+    var chassisIsLandscape: Bool {
+        isFoldable && isOpen && isLandscape
+    }
+
+    /// The parts of the profile that change the 3D model. A slab rotating in
+    /// the hand keeps the same identity, so the hero is not rebuilt for a
+    /// change that does not change its shape.
+    var heroIdentity: String {
+        [
+            String(format: "%.3f", portraitAspect),
+            "\(isFoldable)",
+            "\(isOpen)",
+            "\(chassisIsLandscape)",
+            cutout.rawValue,
+            marketingName ?? "-",
+        ].joined(separator: "|")
     }
 
     // MARK: Resolution
@@ -67,6 +90,7 @@ struct DeviceProfile: Equatable, Hashable, Sendable {
             screenShortSide: shortSide,
             isFoldable: isFoldable,
             isOpen: isOpen,
+            isLandscape: screenSize.width > screenSize.height,
             cutout: isFoldable ? (isOpen ? .none : .corner) : cutout(for: modelIdentifier, aspect: aspect)
         )
     }
@@ -114,12 +138,10 @@ struct DeviceProfile: Equatable, Hashable, Sendable {
             "iPhone17,2": "iPhone 16 Pro Max",
             "iPhone17,3": "iPhone 16",
             "iPhone17,4": "iPhone 16 Plus",
-            "iPhone17,5": "iPhone 16e",
             "iPhone18,1": "iPhone 17 Pro",
             "iPhone18,2": "iPhone 17 Pro Max",
             "iPhone18,3": "iPhone 17",
-            "iPhone18,4": "iPhone 17 Air",
-            "iPhone18,5": "iPhone 17e",
+            "iPhone18,4": "iPhone Air",
         ]
 
         return names[identifier]

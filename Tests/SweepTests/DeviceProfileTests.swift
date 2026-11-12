@@ -24,6 +24,8 @@ struct DeviceProfileTests {
 
         #expect(profile.isFoldable)
         #expect(profile.isOpen)
+        #expect(profile.isLandscape)
+        #expect(profile.chassisIsLandscape)
         #expect(profile.cutout == .none)
         #expect(profile.caption == "iPhone Duo, open")
         #expect(abs(profile.portraitAspect - 951.0 / 669.0) < 0.001)
@@ -37,6 +39,8 @@ struct DeviceProfileTests {
 
         #expect(profile.isFoldable)
         #expect(!profile.isOpen)
+        #expect(!profile.isLandscape)
+        #expect(!profile.chassisIsLandscape)
         #expect(profile.cutout == .corner)
         #expect(profile.caption == "iPhone Duo, cover")
     }
@@ -68,6 +72,74 @@ struct DeviceProfileTests {
         )
 
         #expect(profile.cutout == .none)
+    }
+
+    @Test func openDuoHeldTallKeepsAPortraitChassis() {
+        let profile = DeviceProfile.resolve(
+            screenSize: CGSize(width: 669, height: 951),
+            modelIdentifier: nil
+        )
+
+        #expect(profile.isOpen)
+        #expect(!profile.isLandscape)
+        #expect(!profile.chassisIsLandscape)
+        #expect(profile.caption == "iPhone Duo, open")
+    }
+
+    @Test func slabInLandscapeStaysPortrait() {
+        let profile = DeviceProfile.resolve(
+            screenSize: CGSize(width: 874, height: 402),
+            modelIdentifier: "iPhone18,3"
+        )
+
+        #expect(!profile.isFoldable)
+        #expect(profile.isLandscape)
+        #expect(!profile.chassisIsLandscape)
+    }
+
+    @Test func airIsNamedCorrectly() {
+        let profile = DeviceProfile.resolve(
+            screenSize: CGSize(width: 420, height: 912),
+            modelIdentifier: "iPhone18,4"
+        )
+
+        #expect(profile.caption == "iPhone Air")
+    }
+
+    @Test func unconfirmedIdentifiersStayHonest() {
+        for identifier in ["iPhone17,5", "iPhone18,5", "iPhone19,1"] {
+            let profile = DeviceProfile.resolve(
+                screenSize: CGSize(width: 402, height: 874),
+                modelIdentifier: identifier
+            )
+            #expect(profile.caption == "this iPhone", "Expected an honest fallback for \(identifier)")
+        }
+    }
+
+    @Test func slabRotationDoesNotRebuildTheHero() {
+        let portrait = DeviceProfile.resolve(
+            screenSize: CGSize(width: 402, height: 874),
+            modelIdentifier: "iPhone18,3"
+        )
+        let landscape = DeviceProfile.resolve(
+            screenSize: CGSize(width: 874, height: 402),
+            modelIdentifier: "iPhone18,3"
+        )
+
+        #expect(portrait.heroIdentity == landscape.heroIdentity)
+    }
+
+    @Test func openDuoOrientationsHaveDifferentHeroes() {
+        let wide = DeviceProfile.resolve(
+            screenSize: CGSize(width: 951, height: 669),
+            modelIdentifier: nil
+        )
+        let tall = DeviceProfile.resolve(
+            screenSize: CGSize(width: 669, height: 951),
+            modelIdentifier: nil
+        )
+
+        #expect(wide.heroIdentity != tall.heroIdentity)
     }
 
     @Test func zeroSizeFallsBack() {
