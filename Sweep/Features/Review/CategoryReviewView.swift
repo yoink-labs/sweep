@@ -219,10 +219,24 @@ struct DeleteBar: View {
 
     var body: some View {
         let scan = app.scan
-        let selected = scan.selected(in: category)
+        let marked = scan.selected(in: category)
+        let kept = scan.protectedKeepers(in: marked)
+        let selected = marked.filter { !kept.contains($0.id) }
         let bytes = selected.reduce(Int64(0)) { $0 + ($1.byteSize ?? 0) }
 
         VStack(spacing: Space.x2) {
+            if !kept.isEmpty {
+                Label(
+                    kept.count == 1
+                        ? "Keeping 1 photo so you don't lose the only copy of a set."
+                        : "Keeping \(kept.count) photos so you don't lose the only copy of their sets.",
+                    systemImage: "shield.lefthalf.filled"
+                )
+                .font(SweepFont.text(.footnote, weight: .medium))
+                .foregroundStyle(SweepColor.cyan)
+                .accessibilityIdentifier("review.keptNotice")
+            }
+
             if let message = scan.lastDeletionMessage {
                 Text(message)
                     .font(SweepFont.text(.footnote, weight: .medium))
@@ -244,8 +258,8 @@ struct DeleteBar: View {
                     isEnabled: !scan.isDeleting
                 ) {
                     Task {
-                        let outcome = await scan.delete(selected)
-                        if outcome == .deleted { SweepHaptics.success() } else { SweepHaptics.warning() }
+                        let outcome = await scan.delete(marked)
+                        if case .deleted(let ids) = outcome, !ids.isEmpty { SweepHaptics.success() } else { SweepHaptics.warning() }
                     }
                 }
                 .accessibilityIdentifier("review.delete")

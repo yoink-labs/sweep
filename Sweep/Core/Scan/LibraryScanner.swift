@@ -6,14 +6,18 @@ import UIKit
 protocol LibraryScanning: Sendable {
     func scan(progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> ScanResult
     /// Asks iOS to delete the assets. iOS shows its own confirmation; a
-    /// cancelled prompt returns `.cancelled`, never an error.
+    /// cancelled prompt returns `.cancelled`, never an error. `.deleted` carries
+    /// only the ids that are actually gone afterwards.
     func delete(_ ids: [String]) async -> DeletionOutcome
     /// Which of these identifiers still exist in the library.
     func existing(_ ids: Set<String>) async -> Set<String>
 }
 
 enum DeletionOutcome: Equatable, Sendable {
-    case deleted
+    /// The ids that were in the library before and are not after. Can be
+    /// smaller than what was asked for, or empty if everything was already
+    /// gone.
+    case deleted(Set<String>)
     case cancelled
     case failed(String)
 }
@@ -30,13 +34,15 @@ struct PhotoKitScanner: LibraryScanning {
     }
 
     func delete(_ ids: [String]) async -> DeletionOutcome {
-        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
-        guard assets.count > 0 else { return .deleted }
+        // Only ask about what still exists; a photo deleted in Photos since
+        // the scan must not be counted in the receipt.
+        let present = await existing(Set(ids))
+        guard !present.isEmpty else { return .deleted([]) }
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: Array(present), options: nil)
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 PHAssetChangeRequest.deleteAssets(assets)
             }
-            return .deleted
         } catch {
             let nsError = error as NSError
             // The person tapped "Don't Allow" on the system prompt.
@@ -48,6 +54,9 @@ struct PhotoKitScanner: LibraryScanning {
             }
             return .failed(nsError.localizedDescription)
         }
+        // Re-check: report exactly what left the library.
+        let remaining = await existing(present)
+        return .deleted(present.subtracting(remaining))
     }
 
     func existing(_ ids: Set<String>) async -> Set<String> {

@@ -28,8 +28,12 @@ final class PreviewScanner: LibraryScanning, @unchecked Sendable {
 
     func delete(_ ids: [String]) async -> DeletionOutcome {
         try? await Task.sleep(nanoseconds: 250_000_000)
-        lock.withLock { deleted.formUnion(ids) }
-        return .deleted
+        let gone = lock.withLock { () -> Set<String> in
+            let fresh = Set(ids).subtracting(deleted)
+            deleted.formUnion(fresh)
+            return fresh
+        }
+        return .deleted(gone)
     }
 
     func existing(_ ids: Set<String>) async -> Set<String> {

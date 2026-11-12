@@ -43,12 +43,25 @@ library in the simulator.
 - [x] Review: list-detail on the open Duo, stack elsewhere, group cards with
       keep badges, context-menu previews, one-by-one swipe review with undo.
 - [x] Delete only through `PHAssetChangeRequest.deleteAssets`; cancelled
-      prompt changes nothing and says so.
+      prompt changes nothing and says so. Verified against the real iOS
+      prompt on the iPhone 17 simulator (Delete and Don't Allow).
+- [x] The receipt counts only assets that actually left the library; if
+      none did, there is no completion screen.
+- [x] A batch never removes every member of a duplicate/similar/burst group:
+      the keeper is held back and the person is told, before and after.
 - [x] Completion with the measured bytes, honest Recently Deleted copy,
       confetti and haptic (skipped under Reduce Motion).
 - [x] The 3D hero shows scan progress, then the found size.
 - [x] Unit tests with fixture images (grouping, blur, best pick, scan model).
 - [x] Library changes in Photos prune the results (no ghost tiles).
+
+### Next task (before M2)
+
+- [ ] **Vision refinement for similar shots.** Confirm dHash/time-window
+      candidates with `VNGenerateImageFeaturePrintRequest` distances; prints
+      only for photos with a neighbour, dHash fallback on failure, cached by
+      local identifier. Fixture tests for pairs dHash gets wrong. See the
+      TODO in `Sweep/Core/Scan/Grouping.swift`.
 
 ### 2. Phone Health and more categories
 
@@ -205,6 +218,9 @@ Other notes:
       the portal to build or test in the simulator.
 - [ ] Decide whether the optional tip jar is wanted. No products are wired.
 - [ ] A physical iPhone Duo for pose and hinge QA (simulator-only today).
+- [ ] On a real device with a passcode: open Photos → Recently Deleted after a
+      Sweep delete and confirm the items are there. iOS 27 locks that album
+      behind the passcode, which the simulator cannot satisfy.
 - [ ] Approve the privacy note before release.
 
 ## Open source research

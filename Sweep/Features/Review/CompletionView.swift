@@ -86,7 +86,7 @@ struct CompletionView: View {
                 .font(SweepFont.serif(.title))
                 .foregroundStyle(SweepColor.paper)
                 .accessibilityAddTraits(.isHeader)
-            Text("\(receipt.count.formatted()) \(receipt.count == 1 ? "item is" : "items are") in Recently Deleted. iOS gives the space back when you empty it there, or by itself after 30 days.\(receipt.hasUnknownSizes ? " Some sizes weren't reported, so the real total may be higher." : "")")
+            Text("\(receipt.count.formatted()) \(receipt.count == 1 ? "item is" : "items are") in Recently Deleted. iOS gives the space back when you empty it there, or by itself after 30 days.\(receipt.keptCount > 0 ? " Sweep kept \(receipt.keptCount) \(receipt.keptCount == 1 ? "photo" : "photos") so you didn't lose the only copy." : "")\(receipt.hasUnknownSizes ? " Some sizes weren't reported, so the real total may be higher." : "")")
                 .font(SweepFont.text(.callout))
                 .foregroundStyle(SweepColor.paperDim)
                 .multilineTextAlignment(alignment == .center ? .center : .leading)

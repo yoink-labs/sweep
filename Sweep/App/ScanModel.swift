@@ -9,6 +9,8 @@ struct CleanupReceipt: Equatable, Sendable, Identifiable {
     var bytes: Int64
     var hasUnknownSizes: Bool
     var date: Date
+    /// Keepers held back because the batch would have removed every copy.
+    var keptCount: Int = 0
 }
 
 /// The scan, the person's choices, and deletion. Survives folds, rotations
@@ -187,27 +189,61 @@ final class ScanModel {
 
     // MARK: Deleting
 
+    /// Keepers that a batch would take with it: for every duplicate, similar
+    /// or burst group whose members are *all* in the batch, the group's
+    /// keeper. Selection is global, so "select all" in Screenshots or Blurry
+    /// can otherwise reach the last copy of a moment.
+    func protectedKeepers(in batch: [LibraryAsset]) -> Set<String> {
+        guard let result else { return [] }
+        let ids = Set(batch.map(\.id))
+        var keep = Set<String>()
+        for category in CleanupCategory.scanned where category.isGrouped {
+            for group in result.groups(for: category) where group.assets.allSatisfy({ ids.contains($0.id) }) {
+                keep.insert(keeperID(for: group))
+            }
+        }
+        return keep
+    }
+
     /// Deletes through PhotoKit. iOS shows its own confirmation; a cancelled
-    /// prompt changes nothing.
+    /// prompt changes nothing. The receipt counts only what actually left the
+    /// library, and never the last copy of a group.
     @discardableResult
     func delete(_ assets: [LibraryAsset]) async -> DeletionOutcome {
         let unique = assets.uniqued()
         guard !unique.isEmpty, !isDeleting else { return .cancelled }
+
+        let kept = protectedKeepers(in: unique)
+        let batch = unique.filter { !kept.contains($0.id) }
+        guard !batch.isEmpty else { return .cancelled }
+
         isDeleting = true
         defer { isDeleting = false }
 
-        let outcome = await scanner.delete(unique.map(\.id))
+        let outcome = await scanner.delete(batch.map(\.id))
         switch outcome {
-        case .deleted:
-            let ids = Set(unique.map(\.id))
-            lastReceipt = CleanupReceipt(
-                count: unique.count,
-                bytes: unique.reduce(0) { $0 + ($1.byteSize ?? 0) },
-                hasUnknownSizes: unique.contains { $0.byteSize == nil },
-                date: .now
-            )
-            lastDeletionMessage = nil
-            remove(ids)
+        case let .deleted(gone):
+            let removed = batch.filter { gone.contains($0.id) }
+            if removed.isEmpty {
+                lastDeletionMessage = "Those items were already gone from your library."
+            } else {
+                lastReceipt = CleanupReceipt(
+                    count: removed.count,
+                    bytes: removed.reduce(0) { $0 + ($1.byteSize ?? 0) },
+                    hasUnknownSizes: removed.contains { $0.byteSize == nil },
+                    date: .now,
+                    keptCount: kept.count
+                )
+                lastDeletionMessage = nil
+            }
+            remove(gone)
+            // Anything asked for but not deleted may have vanished in Photos
+            // meanwhile; drop it rather than show a ghost.
+            let untouched = Set(batch.map(\.id)).subtracting(gone)
+            if !untouched.isEmpty {
+                let still = await scanner.existing(untouched)
+                remove(untouched.subtracting(still))
+            }
         case .cancelled:
             lastDeletionMessage = "Nothing was deleted."
         case let .failed(message):

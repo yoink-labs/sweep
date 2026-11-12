@@ -41,6 +41,12 @@ enum Grouping {
     }
 
     /// Shots of the same moment: taken within the time window, visually close.
+    ///
+    /// TODO(M1.5): confirm candidate pairs with Vision
+    /// (`VNGenerateImageFeaturePrintRequest`, distance on the feature prints)
+    /// so a 64-bit dHash is not the only judge of "same moment". Compute
+    /// prints only for photos that already have a time-window neighbour, and
+    /// keep dHash as the fallback when Vision fails. Tracked in docs/PLAN.md.
     /// Assets already in a duplicate group, screenshots and burst frames are
     /// left to their own categories.
     static func similar(
