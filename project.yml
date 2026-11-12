@@ -1,0 +1,101 @@
+name: Sweep
+options:
+  bundleIdPrefix: dev.yoinklabs
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  defaultConfig: Debug
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: 64PUT29XZ8
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    ENABLE_MODULE_VERIFIER: NO
+    APPLICATION_EXTENSION_API_ONLY: NO
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+      DEBUG_INFORMATION_FORMAT: dwarf
+    Release:
+      DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+      SWIFT_COMPILATION_MODE: wholemodule
+      VALIDATE_PRODUCT: YES
+
+targets:
+  Sweep:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sweep
+        excludes:
+          - "Resources/Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.yoinklabs.sweep
+        PRODUCT_NAME: Sweep
+        INFOPLIST_FILE: Sweep/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: ""
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+
+  SweepTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/SweepTests
+    dependencies:
+      - target: Sweep
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.yoinklabs.sweep.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sweep.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sweep"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+  SweepUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/SweepUITests
+    dependencies:
+      - target: Sweep
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.yoinklabs.sweep.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Sweep
+
+schemes:
+  Sweep:
+    build:
+      targets:
+        Sweep: all
+        SweepTests: [test]
+        SweepUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      targets:
+        - name: SweepTests
+        - name: SweepUITests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

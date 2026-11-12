@@ -1,0 +1,204 @@
+# Sweep — plan
+
+A phone-storage cleaner for iPhone. Everything on-device, every feature free,
+and a design that does not look like the other twelve clones in the category.
+
+Owner agent: **Sweep**. Human owner: arul. Read the shared guide in
+[`.agents/skills/yoink-labs/SKILL.md`](../.agents/skills/yoink-labs/SKILL.md)
+and [`AGENTS.md`](../AGENTS.md) first.
+
+## Status
+
+| | |
+| --- | --- |
+| Scaffold | **Done** — see the checklist below |
+| Current milestone | Milestone 1 — photo scan, duplicate/similar groups, review and delete |
+| Next branch | `feat/m1-scan` (stacked on `feat/scaffold`) |
+| Builds | iOS 27.0 and 27.1 simulators, iPhone 17 + iPhone Duo |
+| Tests | 21 unit tests, 2 UI tests, all passing |
+| Free-tier cost | £0 — no backend, no paid API, no analytics in this build |
+
+## Milestones
+
+### 1. Photo library scan, duplicate/similar grouping, review and delete
+
+- [ ] Scan engine: PhotoKit fetch, thumbnails through `PHCachingImageManager`,
+      batched work off the main actor, progress reporting, cancellable and
+      resumable.
+- [ ] Exact duplicates: pixel hash + metadata, grouped.
+- [ ] Similar groups: `VNGenerateImageFeaturePrintRequest` distances, clustered
+      inside time windows; suggested best pick from sharpness, faces (open eyes,
+      smile), resolution, favourite/edited state, with a manual override.
+- [ ] Groups list and group detail; swipe review with undo.
+- [ ] Delete only through `PHAssetChangeRequest.deleteAssets`, with the system
+      confirmation and a Recently Deleted reminder.
+- [ ] Completion screen with the **real measured bytes freed**, confetti and
+      haptics.
+- [ ] The 3D phone hero reacts to scan progress (prints lift out; scan line
+      speeds up).
+- [ ] Unit tests for grouping and best-pick with fixture images.
+
+### 2. Phone Health and more categories
+
+- [ ] Health dashboard: a real gauge, storage rule and category breakdown.
+- [ ] Screenshots, screen recordings, large videos, bursts, blurry photos.
+- [ ] Widget-ready snapshots (no widget extension yet).
+
+### 3. Video compression and Live Photo to still
+
+- [ ] `AVAssetExportSession` / `AVAssetWriter` compression with a real size
+      preview, save a compressed copy, then offer to delete the original.
+- [ ] Live Photo to still, including bulk conversion.
+
+### 4. Contacts merge and private vault
+
+- [ ] Duplicate contacts with a merge preview, via Contacts.
+- [ ] Vault: LocalAuthentication + CryptoKit AES-GCM, key in Keychain,
+      `.completeFileProtection`, app container only.
+
+### 5. Polish and shipping
+
+- [ ] Widgets.
+- [ ] iPhone Duo polish pass: hinge-driven moment if it earns its place,
+      Split View and PiP QA.
+- [ ] Accessibility audit at accessibility type sizes, VoiceOver and Reduce
+      Motion.
+- [ ] App Store screenshots across iPhone sizes and Duo poses, preview video,
+      featuring nomination.
+- [ ] Privacy note and terms reviewed by a human.
+
+## Scaffold delivered
+
+- [x] XcodeGen `project.yml`; app, unit-test and UI-test targets; iOS 18.0
+      minimum; Swift 6 language mode with complete concurrency checking; team
+      `64PUT29XZ8`.
+- [x] Bundle id `dev.yoinklabs.sweep`; portrait and landscape on every iPhone;
+      no iPad target.
+- [x] Honest `Info.plist` strings for photo read, photo add, contacts and Face ID.
+- [x] Feature folders: `App/`, `Core/{Models,Services,Support}/`,
+      `DesignSystem/{Theme,Components,Effects}/`, `Features/{Home,Clean,Onboarding,Settings}/`.
+- [x] Cyanotype design system: palette, type, spacing, radii, motion, grid and
+      grain background, plates, rulers, readouts, ledger rows, buttons.
+- [x] Exploded-view 3D phone in SceneKit with a live readout screen, cyanotype
+      prints lifting out, leader lines and a scan line. Reduce Motion is honoured.
+- [x] Responsive layouts: compact, two-column wide, short-wide landscape,
+      Duo cover, Duo open, book, laptop, inner portrait. Verified in screenshots.
+- [x] Onboarding: three blueprint plates, a pinned footer on compact, a two-pane
+      layout on wide, permission priming immediately before the system prompt,
+      and a "not now" exit on every page.
+- [x] Permission states handled: not determined, authorized, limited, denied and
+      restricted, with the limited-library picker and Settings fallback.
+- [x] Real device storage reading, real library counts, no invented numbers.
+- [x] `PurchasesService` + StoreKit 2 implementation with **no products**, and
+      `Resources/Sweep.storekit` with no products. Nothing is paywalled and no
+      purchase UI appears while the product list is empty.
+- [x] App icon generated from `tools/GenerateAppIcon.swift`.
+- [x] Sample library generator + seeding script in `tools/`.
+- [x] 21 unit tests (byte formatting, storage maths, library summary, app model,
+      purchases hook) and 2 UI tests (onboarding → every tab; returning user →
+      survey).
+- [x] `docs/DESIGN.md`, this plan, `THIRD_PARTY_NOTICES.md`.
+
+## iPhone Duo design review
+
+Reviewed against the ten questions in `iphone-duo-design-review` before opening
+the scaffold PR.
+
+| Question | Result |
+| --- | --- |
+| Anything interactive in the fold? | No. In book pose the two columns split on the fold; in laptop pose the CTA is in the lower (flat) region. Only the hero illustration crosses the fold, and it is non-interactive media. |
+| Function or hierarchy missing in a pose? | No. The same three destinations and the same actions exist in every pose. |
+| Fixed widths or device breakpoints? | No device tables. The only breakpoint is a content-driven 700 pt two-column threshold from the available width, which also handles Split View. |
+| Toolbar items map to the side region? | No custom toolbars are used; the few tool buttons are content rails with square buttons, outside the system bar. Native bars are used where they exist. |
+| Does the inner display do more than stretch? | Yes: a real two-pane plate on wide, and a pinned action footer on tall inner portrait; the art sheet and the copy become separate panes. |
+| Safe area handling | Padding/safe-area based, no symmetric inset arithmetic, backgrounds bleed, foreground stays inside. |
+| Split View on both sides / PiP | **Not verified** — no Split View run in this environment. Listed under open items. |
+| Reimplemented fold avoidance? | No. System containers and presentations do it; the custom layout leaves the fold gap itself. |
+| Controls near their content? | Yes: refresh sits on each page rail; the CTA lives in the same pane as the hero on wide. |
+| State survives opening/closing? | Yes. App state is in `AppModel`; the onboarding page index lives in the view and survived a recorded fold. |
+
+Other notes:
+
+- **SDK tier:** built with Xcode 27.2 / iOS 27.1 SDK, deployment target iOS 18.
+  The app gets the 27.1 tier on iPhone Duo (full display, system vertical bars)
+  when run on the 27.1 runtime.
+- **Hinge API:** deliberately not used yet. Layout adapts from size and width;
+  the hinge is for effects, and none has earned its place yet. Revisit in the
+  Milestone 5 polish pass.
+- **Vertical bars:** confirmed on the cover and inner landscape (Home / Clean /
+  Settings stack vertically on the trailing edge); inner portrait keeps the
+  horizontal tab bar, as the platform specifies.
+- **No `UIScreen.main`, no orientation branches, no size cached at launch.**
+
+## Accessibility
+
+- All copy uses Dynamic Type text styles; large numbers use `@ScaledMetric`.
+- VoiceOver: the hero has a spoken summary, rulers have spoken values, ledger
+  rows combine their label, every icon-only control has a label.
+- Reduce Motion: the SceneKit rig freezes, onboarding draw-on animations jump to
+  the end, and no looping motion remains.
+- Contrast: bone on ink is about 15:1; the faint annotation colour is reserved
+  for small labels. Destructive is vermilion, never mint.
+- Tap targets are at least 44 pt.
+
+## Open items and known issues
+
+- **`simctl addmedia` hangs** on the iOS 27.0 / 27.1 simulators used here (both
+  the Duo and an iPhone 17, before and after a reboot). The generator and the
+  seeding script are ready (`tools/seed-simulator-photos.sh`), but the library
+  could not be seeded. Proof screenshots use the deterministic preview library
+  (`-ui-testing`); the storage numbers in them are real device readings. This
+  needs a machine where `addmedia` works, or a different runtime.
+- **Split View, Picture-in-Picture and a physical iPhone Duo** were not
+  exercised. The sizing logic is width-driven and should adapt; verify before
+  shipping.
+- **Scan engine note** in the Clean screen is temporary and is replaced by
+  Milestone 1.
+- The Home screen's storage section can start under the floating tab bar at
+  launch on the smallest phone; it is scrollable content. Revisit in the M5
+  polish pass.
+- The privacy note is a draft until a human approves it.
+
+## Needs arul
+
+- [ ] Review and approve the cyanotype / survey design direction (serif
+      headlines, mono measurements, bone on Prussian ink, vermilion signal)
+      before Milestone 1 builds more screens on it.
+- [ ] Apple Developer / App Store Connect: create or confirm the app record for
+      `dev.yoinklabs.sweep` when a TestFlight build is wanted. Nothing here needs
+      the portal to build or test in the simulator.
+- [ ] Decide whether the optional tip jar is wanted. No products are wired.
+- [ ] A physical iPhone Duo for pose and hinge QA (simulator-only today).
+- [ ] Approve the privacy note before release.
+
+## Open source research
+
+Before Milestone 1, these MIT/Apache projects were read for approach (not code):
+`iphone-cleaner`, `photoswipe-ios`, `tidybyte`, `TwinPixCleaner`,
+`Twinalyzer`. See [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) for
+licenses and what each informed. No GPL/AGPL code was found in the relevant
+set and none is used.
+
+## Verification
+
+```sh
+# Project generation
+xcodegen generate
+
+# Build (simulator)
+xcodebuild -project Sweep.xcodeproj -scheme Sweep \
+  -destination 'platform=iOS Simulator,name=iPhone 17' build
+
+# Unit tests
+ade apple test --scheme Sweep --only SweepTests --text
+
+# UI tests
+ade apple test --scheme Sweep --only SweepUITests --text
+
+# Regenerate the icon and sample library
+swift tools/GenerateAppIcon.swift
+tools/seed-simulator-photos.sh <simulator-udid>
+```
+
+Proof screenshots and a recording are attached to the scaffold PR; the design
+sheet is in [`docs/DESIGN.md`](DESIGN.md).
