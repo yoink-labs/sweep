@@ -11,7 +11,7 @@ and [`AGENTS.md`](../AGENTS.md) first.
 
 | | |
 | --- | --- |
-| Scaffold | **Done** — see the checklist below |
+| Scaffold | **Done** — [PR #1](https://github.com/yoink-labs/sweep/pull/1), awaiting review |
 | Current milestone | Milestone 1 — photo scan, duplicate/similar groups, review and delete |
 | Next branch | `feat/m1-scan` (stacked on `feat/scaffold`) |
 | Builds | iOS 27.0 and 27.1 simulators, iPhone 17 + iPhone Duo |
