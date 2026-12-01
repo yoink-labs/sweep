@@ -11,7 +11,7 @@
 set -euo pipefail
 
 UDID="${1:?usage: seed-simulator-photos.sh <simulator-udid> [bundle-id]}"
-BUNDLE_ID="${2:-dev.yoinklabs.sweep}"
+BUNDLE_ID="${2:-com.yoinklabs.sweep}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/.build/sample-library"
 

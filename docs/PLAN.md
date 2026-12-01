@@ -98,7 +98,7 @@ library in the simulator.
 - [x] XcodeGen `project.yml`; app, unit-test and UI-test targets; iOS 18.0
       minimum; Swift 6 language mode with complete concurrency checking; team
       `64PUT29XZ8`.
-- [x] Bundle id `dev.yoinklabs.sweep`; portrait and landscape on every iPhone;
+- [x] Bundle id `com.yoinklabs.sweep`; portrait and landscape on every iPhone;
       no iPad target.
 - [x] Honest `Info.plist` strings for photo read, photo add, contacts and Face ID.
 - [x] Feature folders: `App/`, `Core/{Models,Services,Support}/`,
@@ -214,7 +214,7 @@ Other notes:
       headlines, mono measurements, bone on Prussian ink, vermilion signal)
       before Milestone 1 builds more screens on it.
 - [ ] Apple Developer / App Store Connect: create or confirm the app record for
-      `dev.yoinklabs.sweep` when a TestFlight build is wanted. Nothing here needs
+      `com.yoinklabs.sweep` when a TestFlight build is wanted. Nothing here needs
       the portal to build or test in the simulator.
 - [ ] Decide whether the optional tip jar is wanted. No products are wired.
 - [ ] A physical iPhone Duo for pose and hinge QA (simulator-only today).
