@@ -12,10 +12,11 @@ and [`AGENTS.md`](../AGENTS.md) first.
 | | |
 | --- | --- |
 | Scaffold | **Done** — [PR #1](https://github.com/yoink-labs/sweep/pull/1), awaiting review |
+| Device-aware hero | **Done** — stacked PR #2 (open), based on #1 |
 | Current milestone | Milestone 1 — photo scan, duplicate/similar groups, review and delete |
 | Next branch | `feat/m1-scan` (stacked on `feat/scaffold`) |
 | Builds | iOS 27.0 and 27.1 simulators, iPhone 17 + iPhone Duo |
-| Tests | 23 unit tests, 2 UI tests, all passing |
+| Tests | 37 unit tests, 2 UI tests, all passing |
 | Free-tier cost | £0 — no backend, no paid API, no analytics in this build |
 
 ## Milestones
@@ -80,7 +81,14 @@ and [`AGENTS.md`](../AGENTS.md) first.
 - [x] Cyanotype design system: palette, type, spacing, radii, motion, grid and
       grain background, plates, rulers, readouts, ledger rows, buttons.
 - [x] Exploded-view 3D phone in SceneKit with a live readout screen, cyanotype
-      prints lifting out, leader lines and a scan line. Reduce Motion is honoured.
+      prints lifting out and leader lines. Reduce Motion is honoured.
+- [x] The hero is the phone you are using: `DeviceProfile` shapes the chassis
+      from the active display, adds the Dynamic Island / notch / Duo corner
+      camera, names the device in the figure caption, and keeps unknown models
+      as "this iPhone". An open Duo is drawn in the display's orientation — wide
+      with a vertical fold when open landscape, portrait with a horizontal fold
+      when held tall. The one-time intro does not replay on a fold or rotation;
+      the plate re-forms in 0.26 s, and Reduce Motion skips both.
 - [x] Responsive layouts: compact, two-column wide, short-wide landscape,
       Duo cover, Duo open, book, laptop, inner portrait. Verified in screenshots.
 - [x] Onboarding: three blueprint plates, a pinned footer on compact, a two-pane
@@ -100,9 +108,10 @@ and [`AGENTS.md`](../AGENTS.md) first.
       purchase UI appears while the product list is empty.
 - [x] App icon generated from `tools/GenerateAppIcon.swift`.
 - [x] Sample library generator + seeding script in `tools/`.
-- [x] 23 unit tests (byte formatting, storage maths, library summary, app model
-      including the change-observer refresh path, purchases hook) and 2 UI tests
-      (onboarding → every tab; returning user → survey).
+- [x] 37 unit tests (byte formatting, storage maths, library summary, device
+      profiles and orientations, app model including the change-observer refresh
+      path, purchases hook) and 2 UI tests (onboarding → every tab; returning
+      user → survey).
 - [x] `docs/DESIGN.md`, this plan, `THIRD_PARTY_NOTICES.md`.
 
 ## iPhone Duo design review

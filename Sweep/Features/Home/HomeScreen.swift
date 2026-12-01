@@ -7,6 +7,7 @@ struct HomeScreen: View {
     @Environment(AppModel.self) private var app
 
     @State private var showsPrimer = false
+    @State private var heroIntro = HeroIntroState()
     @ScaledMetric(relativeTo: .largeTitle) private var headlineSize: CGFloat = 46
 
     let onOpenClean: () -> Void
@@ -15,6 +16,7 @@ struct HomeScreen: View {
         GeometryReader { proxy in
             let isWide = proxy.size.width >= LayoutMetrics.twoColumnThreshold
             let isShortWide = isWide && proxy.size.height < 500
+            let profile = DeviceProfile.current(windowSize: proxy.size)
             let isShort = proxy.size.height < 760 && !isWide
             let heroHeight = isWide
                 ? (isShortWide
@@ -44,7 +46,7 @@ struct HomeScreen: View {
                             .frame(maxWidth: .infinity)
 
                             VStack(alignment: .leading, spacing: Space.x4) {
-                                heroPlate(height: heroHeight)
+                                heroPlate(height: heroHeight, profile: profile)
                                 if !isShortWide {
                                     primaryAction
                                 }
@@ -54,7 +56,7 @@ struct HomeScreen: View {
                     } else {
                         VStack(alignment: .leading, spacing: isShort ? Space.x4 : Space.x5) {
                             headline(sizeFactor: isShort ? 0.78 : 1)
-                            heroPlate(height: heroHeight)
+                            heroPlate(height: heroHeight, profile: profile)
                             primaryAction
                             dataColumn
                         }
@@ -107,7 +109,7 @@ struct HomeScreen: View {
 
     // MARK: Hero
 
-    private func heroPlate(height: CGFloat?) -> some View {
+    private func heroPlate(height: CGFloat?, profile: DeviceProfile) -> some View {
         let bleeds = height != nil
 
         return VStack(alignment: .leading, spacing: Space.x2) {
@@ -117,7 +119,7 @@ struct HomeScreen: View {
                 Rectangle()
                     .fill(SweepColor.hairline)
                     .frame(width: 18, height: 0.75)
-                Text("Exploded view")
+                Text(profile.caption)
                     .sweepAnnotation()
                 Spacer(minLength: Space.x2)
                 Tag(
@@ -129,7 +131,8 @@ struct HomeScreen: View {
             ZStack {
                 SurveyReticle()
 
-                PhoneHeroView(storage: app.storage, library: app.library)
+                PhoneHeroView(storage: app.storage, library: app.library, profile: profile, introState: heroIntro)
+                    .id(profile.heroIdentity)
                     .padding(.horizontal, Space.x4)
                     .padding(.vertical, Space.x6)
             }
@@ -146,14 +149,14 @@ struct HomeScreen: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isImage)
-        .accessibilityLabel(heroAccessibilityLabel)
+        .accessibilityLabel(heroAccessibilityLabel(profile: profile))
     }
 
-    private var heroAccessibilityLabel: String {
+    private func heroAccessibilityLabel(profile: DeviceProfile) -> String {
         guard app.storage.isAvailable else {
-            return "Exploded-view drawing of this iPhone. Storage could not be read."
+            return "Exploded-view drawing of \(profile.caption). Storage could not be read."
         }
-        return "Exploded-view drawing of this iPhone. \(ByteFormat.spoken(app.storage.freeBytes)) free of \(ByteFormat.spoken(app.storage.totalBytes))."
+        return "Exploded-view drawing of \(profile.caption). \(ByteFormat.spoken(app.storage.freeBytes)) free of \(ByteFormat.spoken(app.storage.totalBytes))."
     }
 
     // MARK: Primary action

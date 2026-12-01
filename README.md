@@ -16,7 +16,11 @@ Sweep is drawn as a **cyanotype survey**: Prussian-blue ink, bone paper, a
 32 pt grid and grain, hairline plates, drafting annotations, New York headlines
 and SF Mono measurements, with vermilion reserved for the thing that leaves.
 The phone is an exploded-view 3D plate: a live storage readout inside a glass
-chassis, with cyanotype prints lifting out along leader lines.
+chassis, with cyanotype prints lifting out along leader lines. It is **the phone
+in your hand** — a tall slab with its Dynamic Island or notch, an open iPhone Duo
+with the fold down the centre (landscape when the display is landscape), or the
+Duo's cover with its corner camera — and the figure caption names it when the
+identifier is known.
 
 There is no rounded-glass card in the app, no mint gradient and no SF Rounded.
 The full system, tokens and anti-patterns are in
@@ -34,10 +38,11 @@ The scaffold is complete. It is a real app, not a mock:
 
 - permission onboarding with honest priming, full/limited/denied handling;
 - a **real** storage reading and **real** photo/video/screenshot counts;
-- the 3D exploded phone with a screen drawn from those readings;
+- a 3D exploded phone shaped like the actual device, with a screen drawn from
+  those readings and an honest name;
 - adaptive layouts for every iPhone size and every iPhone Duo pose;
 - a complete cyanotype design system, app icon and motion language;
-- 21 unit tests and 2 UI tests, all passing.
+- 37 unit tests and 2 UI tests, all passing.
 
 The scan engine, review flow, contacts and vault are the next milestones. See
 [`docs/PLAN.md`](docs/PLAN.md). Nothing is paywalled and there is no purchase UI.

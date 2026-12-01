@@ -16,15 +16,17 @@ extension UIColor {
 /// cyanotype photographs peeling out of it, and the luminous rim around the
 /// chassis. All of it is generated, so there is no asset pipeline.
 enum HeroArtRenderer {
-    static let screenSize = CGSize(width: 560, height: 1160)
-
-    // MARK: Screen
-
-    static func screen(storage: StorageSnapshot, library: LibrarySummary) -> UIImage {
-        UIGraphicsImageRenderer(size: screenSize).image { context in
+    static func screen(
+        storage: StorageSnapshot,
+        size: CGSize,
+        cutout: DeviceProfile.Cutout,
+        showsHinge: Bool,
+        hingeIsVertical: Bool
+    ) -> UIImage {
+        UIGraphicsImageRenderer(size: size).image { context in
             let cg = context.cgContext
-            let width = screenSize.width
-            let height = screenSize.height
+            let width = size.width
+            let height = size.height
 
             let gradient = CGGradient(
                 colorsSpace: CGColorSpaceCreateDeviceRGB(),
@@ -42,26 +44,19 @@ enum HeroArtRenderer {
                 options: []
             )
 
-            // Island.
-            cg.setFillColor(UIColor.black.withAlphaComponent(0.9).cgColor)
-            cg.addPath(CGPath(
-                roundedRect: CGRect(x: width / 2 - 64, y: 26, width: 128, height: 32),
-                cornerWidth: 16,
-                cornerHeight: 16,
-                transform: nil
-            ))
-            cg.fillPath()
+            drawCutout(cutout, in: cg, size: size)
 
             // A large instrument gauge. The ring, the number and one label are
-            // the whole reading; nothing here is too small to read in the 3D
-            // phone at arm's length.
-            let center = CGPoint(x: width / 2, y: 580)
-            let radius: CGFloat = 196
+            // the whole reading, so it stays legible on the 3D phone.
+            let center = CGPoint(x: width / 2, y: height * 0.54)
+            let radius = min(width, height) * 0.33
+            let typeScale = radius / 185
+            let trackWidth = max(10, radius * 0.14)
 
             for index in 0..<60 {
                 let angle = CGFloat(index) / 60 * 2 * .pi
-                let inner = radius + 42
-                let outer = inner + (index.isMultiple(of: 5) ? 16 : 8)
+                let inner = radius + radius * 0.23
+                let outer = inner + (index.isMultiple(of: 5) ? radius * 0.15 : radius * 0.075)
                 cg.setStrokeColor(UIColor(hex: 0xEFE6D3, alpha: index.isMultiple(of: 5) ? 0.28 : 0.12).cgColor)
                 cg.setLineWidth(index.isMultiple(of: 5) ? 2 : 1.2)
                 cg.move(to: CGPoint(x: center.x + cos(angle) * inner, y: center.y + sin(angle) * inner))
@@ -69,7 +64,7 @@ enum HeroArtRenderer {
                 cg.strokePath()
             }
 
-            cg.setLineWidth(26)
+            cg.setLineWidth(trackWidth)
             cg.setLineCap(.round)
             cg.setStrokeColor(UIColor(hex: 0xEFE6D3, alpha: 0.09).cgColor)
             cg.addArc(center: center, radius: radius, startAngle: 0, endAngle: 2 * .pi, clockwise: false)
@@ -80,7 +75,7 @@ enum HeroArtRenderer {
                 let end = start + CGFloat(storage.usedFraction) * 2 * .pi
                 cg.saveGState()
                 cg.setShadow(offset: .zero, blur: 22, color: UIColor(hex: 0x9BE8FF).withAlphaComponent(0.55).cgColor)
-                cg.setLineWidth(26)
+                cg.setLineWidth(trackWidth)
                 cg.setLineCap(.round)
                 cg.setStrokeColor(UIColor(hex: 0x9BE8FF).cgColor)
                 cg.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: false)
@@ -93,8 +88,8 @@ enum HeroArtRenderer {
             }
 
             let parts = ByteFormat.parts(storage.isAvailable ? storage.freeBytes : nil)
-            let valueFont = monoFont(size: 104, weight: .medium)
-            let unitFont = monoFont(size: 34, weight: .regular)
+            let valueFont = monoFont(size: 104 * typeScale, weight: .medium)
+            let unitFont = monoFont(size: 34 * typeScale, weight: .regular)
             let valueString = NSAttributedString(
                 string: parts.value,
                 attributes: [.font: valueFont, .foregroundColor: UIColor(hex: 0xEFE6D3)]
@@ -107,19 +102,91 @@ enum HeroArtRenderer {
             let valueSize = valueString.size()
             let unitSize = unitString.size()
             let totalWidth = valueSize.width + 8 + unitSize.width
-            let baseline = center.y + valueSize.height / 2 - 18
+            let baseline = center.y + valueSize.height / 2 - radius * 0.17
             valueString.draw(at: CGPoint(x: center.x - totalWidth / 2, y: baseline - valueSize.height))
             unitString.draw(at: CGPoint(x: center.x - totalWidth / 2 + valueSize.width + 8, y: baseline - unitSize.height))
 
             drawCentred(
                 "FREE",
                 in: cg,
-                y: baseline + 18,
-                font: monoFont(size: 28, weight: .medium),
+                y: baseline + radius * 0.17,
+                font: monoFont(size: 28 * typeScale, weight: .medium),
                 color: UIColor(hex: 0x9BE8FF),
-                tracking: 5,
+                tracking: 5 * typeScale,
                 width: width
             )
+
+            // A foldable's crease, kept faint enough not to cut the reading.
+            if showsHinge {
+                cg.setFillColor(UIColor(hex: 0xEFE6D3, alpha: 0.045).cgColor)
+                if hingeIsVertical {
+                    cg.fill(CGRect(x: width / 2 - 0.5, y: 0, width: 1, height: height))
+                } else {
+                    cg.fill(CGRect(x: 0, y: height / 2 - 0.5, width: width, height: 1))
+                }
+            }
+
+            drawSheen(in: cg, size: size)
+        }
+    }
+
+    private static func drawCutout(_ cutout: DeviceProfile.Cutout, in cg: CGContext, size: CGSize) {
+        let width = size.width
+
+        switch cutout {
+        case .island:
+            let rect = CGRect(
+                x: width / 2 - width * 0.115,
+                y: width * 0.045,
+                width: width * 0.23,
+                height: width * 0.058
+            )
+            cg.setFillColor(UIColor.black.withAlphaComponent(0.92).cgColor)
+            cg.addPath(CGPath(
+                roundedRect: rect,
+                cornerWidth: rect.height / 2,
+                cornerHeight: rect.height / 2,
+                transform: nil
+            ))
+            cg.fillPath()
+
+        case .notch:
+            let rect = CGRect(
+                x: width / 2 - width * 0.19,
+                y: -width * 0.03,
+                width: width * 0.38,
+                height: width * 0.09
+            )
+            cg.setFillColor(UIColor.black.withAlphaComponent(0.92).cgColor)
+            cg.addPath(CGPath(
+                roundedRect: rect,
+                cornerWidth: width * 0.045,
+                cornerHeight: width * 0.045,
+                transform: nil
+            ))
+            cg.fillPath()
+
+        case .corner:
+            let radius = width * 0.034
+            let center = CGPoint(x: width * 0.845, y: width * 0.083)
+            cg.setFillColor(UIColor.black.withAlphaComponent(0.92).cgColor)
+            cg.fillEllipse(in: CGRect(
+                x: center.x - radius,
+                y: center.y - radius,
+                width: radius * 2,
+                height: radius * 2
+            ))
+            cg.setStrokeColor(UIColor(hex: 0xEFE6D3, alpha: 0.12).cgColor)
+            cg.setLineWidth(1)
+            cg.strokeEllipse(in: CGRect(
+                x: center.x - radius - 1,
+                y: center.y - radius - 1,
+                width: radius * 2 + 2,
+                height: radius * 2 + 2
+            ))
+
+        case .none:
+            break
         }
     }
 
@@ -214,16 +281,11 @@ enum HeroArtRenderer {
 
     // MARK: Rim
 
-    static func rim(size: CGSize = CGSize(width: 620, height: 1260)) -> UIImage {
+    static func rim(size: CGSize, corner: CGFloat, showsHinge: Bool, hingeIsVertical: Bool) -> UIImage {
         UIGraphicsImageRenderer(size: size).image { context in
             let cg = context.cgContext
             let rect = CGRect(x: 8, y: 8, width: size.width - 16, height: size.height - 16)
-            let path = CGPath(
-                roundedRect: rect,
-                cornerWidth: 92,
-                cornerHeight: 92,
-                transform: nil
-            )
+            let path = CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
 
             cg.saveGState()
             cg.setShadow(offset: .zero, blur: 9, color: UIColor(hex: 0x9BE8FF, alpha: 0.42).cgColor)
@@ -237,10 +299,60 @@ enum HeroArtRenderer {
             cg.setLineWidth(1.25)
             cg.addPath(path)
             cg.strokePath()
+
+            // A break in the rim at the top and bottom edge, and a small pin:
+            // the hinge, without drawing a line across the screen.
+            if showsHinge {
+                let gapWidth = size.width * 0.055
+                if hingeIsVertical {
+                    for y in [CGFloat(0), size.height - 16] {
+                        cg.setFillColor(UIColor(hex: 0x061420).cgColor)
+                        cg.fill(CGRect(x: size.width / 2 - gapWidth / 2, y: y, width: gapWidth, height: 16))
+                        cg.setFillColor(UIColor(hex: 0xEFE6D3, alpha: 0.34).cgColor)
+                        cg.fill(CGRect(
+                            x: size.width / 2 - gapWidth * 0.42,
+                            y: y + 8,
+                            width: gapWidth * 0.84,
+                            height: 1.25
+                        ))
+                    }
+                } else {
+                    for x in [CGFloat(0), size.width - 16] {
+                        cg.setFillColor(UIColor(hex: 0x061420).cgColor)
+                        cg.fill(CGRect(x: x, y: size.height / 2 - gapWidth / 2, width: 16, height: gapWidth))
+                        cg.setFillColor(UIColor(hex: 0xEFE6D3, alpha: 0.34).cgColor)
+                        cg.fill(CGRect(
+                            x: x + 8,
+                            y: size.height / 2 - gapWidth * 0.42,
+                            width: 1.25,
+                            height: gapWidth * 0.84
+                        ))
+                    }
+                }
+            }
         }
     }
 
     // MARK: Helpers
+
+    private static func drawSheen(in cg: CGContext, size: CGSize) {
+        let colors = [
+            UIColor.white.withAlphaComponent(0).cgColor,
+            UIColor.white.withAlphaComponent(0.05).cgColor,
+            UIColor.white.withAlphaComponent(0).cgColor,
+        ] as CFArray
+        let gradient = CGGradient(
+            colorsSpace: CGColorSpaceCreateDeviceRGB(),
+            colors: colors,
+            locations: [0, 0.5, 1]
+        )!
+        cg.drawLinearGradient(
+            gradient,
+            start: CGPoint(x: 0, y: size.height * 0.2),
+            end: CGPoint(x: size.width, y: size.height * 0.76),
+            options: []
+        )
+    }
 
     private static func monoFont(size: CGFloat, weight: UIFont.Weight) -> UIFont {
         let base = UIFont.monospacedSystemFont(ofSize: size, weight: weight)
