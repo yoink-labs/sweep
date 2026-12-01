@@ -23,26 +23,51 @@ and [`AGENTS.md`](../AGENTS.md) first.
 
 ### 1. Photo library scan, duplicate/similar grouping, review and delete
 
-- [ ] Scan engine: PhotoKit fetch, thumbnails through `PHCachingImageManager`,
-      batched work off the main actor, progress reporting, cancellable and
-      resumable.
-- [ ] Exact duplicates: pixel hash + metadata, grouped.
-- [ ] Similar groups: `VNGenerateImageFeaturePrintRequest` distances, clustered
-      inside time windows; suggested best pick from sharpness, faces (open eyes,
-      smile), resolution, favourite/edited state, with a manual override.
-- [ ] Groups list and group detail; swipe review with undo.
-- [ ] Delete only through `PHAssetChangeRequest.deleteAssets`, with the system
-      confirmation and a Recently Deleted reminder.
-- [ ] Completion screen with the **real measured bytes freed**, confetti and
-      haptics.
-- [ ] The 3D phone hero reacts to scan progress (prints lift out; scan line
-      speeds up).
-- [ ] Unit tests for grouping and best-pick with fixture images.
+Delivered in the UI sweep (`feat/ui-sweep`), working against a real PhotoKit
+library in the simulator.
+
+- [x] Scan engine: PhotoKit fetch off the main actor, measured file sizes,
+      256 px local-only thumbnails, cancellable, progress by stage.
+      *Not yet:* resumable across launches, background task.
+- [x] Exact duplicates: same pixel size + dHash within 2 bits **and** identical
+      byte size (or capture time when PhotoKit gives no size). Look-alikes
+      never count as copies; that rule exists because the first version
+      called similar shots "duplicates" and preselected them.
+- [x] Similar groups: dHash distance within a 120 s window, union-find.
+      *Not yet:* `VNGenerateImageFeaturePrintRequest` refinement.
+- [x] Best pick: favourite, edited, sharpness, resolution, size, earliest.
+      Person can change the keeper; marking the keeper re-picks instead of
+      emptying the group.
+- [x] Bursts (camera/user pick kept), screenshots, videos by size, blurry
+      (Laplacian variance, centre-cropped; never preselected).
+- [x] Review: list-detail on the open Duo, stack elsewhere, group cards with
+      keep badges, context-menu previews, one-by-one swipe review with undo.
+- [x] Delete only through `PHAssetChangeRequest.deleteAssets`; cancelled
+      prompt changes nothing and says so. Verified against the real iOS
+      prompt on the iPhone 17 simulator (Delete and Don't Allow).
+- [x] The receipt counts only assets that actually left the library; if
+      none did, there is no completion screen.
+- [x] A batch never removes every member of a duplicate/similar/burst group:
+      the keeper is held back and the person is told, before and after.
+- [x] Completion with the measured bytes, honest Recently Deleted copy,
+      confetti and haptic (skipped under Reduce Motion).
+- [x] The 3D hero shows scan progress, then the found size.
+- [x] Unit tests with fixture images (grouping, blur, best pick, scan model).
+- [x] Library changes in Photos prune the results (no ghost tiles).
+
+### Next task (before M2)
+
+- [ ] **Vision refinement for similar shots.** Confirm dHash/time-window
+      candidates with `VNGenerateImageFeaturePrintRequest` distances; prints
+      only for photos with a neighbour, dHash fallback on failure, cached by
+      local identifier. Fixture tests for pairs dHash gets wrong. See the
+      TODO in `Sweep/Core/Scan/Grouping.swift`.
 
 ### 2. Phone Health and more categories
 
 - [ ] Health dashboard: a real gauge, storage rule and category breakdown.
-- [ ] Screenshots, screen recordings, large videos, bursts, blurry photos.
+- [x] Screenshots, large videos, bursts, blurry photos (in M1).
+- [ ] Screen recordings (no public PhotoKit subtype; needs a heuristic).
 - [ ] Widget-ready snapshots (no widget extension yet).
 
 ### 3. Video compression and Live Photo to still
@@ -158,7 +183,16 @@ Other notes:
 
 ## Open items and known issues
 
-- **`simctl addmedia` hangs** on the iOS 27.0 / 27.1 simulators used here (both
+- The accessibility tree and coordinate taps were unavailable on the lane's
+  Duo simulator during the UI sweep; UI tests (XCUITest) still ran there in
+  all three poses. Taps worked on the iPhone 17 extra device.
+
+- **Seeding now works from inside the app** (Debug only): Settings → Developer
+  → *Add sample photos*, or launch with `-seed-library`. It writes copies,
+  similar runs, soft photos, Exif-marked screenshots and three videos through
+  PhotoKit, so the real scan has something real to find. Debug launch flags
+  `-auto-scan`, `-tab review`, `-category <name>` stage proof.
+- Previously: **`simctl addmedia` hangs** on the iOS 27.0 / 27.1 simulators used here (both
   the Duo and an iPhone 17, before and after a reboot). The generator and the
   seeding script are ready (`tools/seed-simulator-photos.sh`), but the library
   could not be seeded. Proof screenshots use the deterministic preview library
@@ -184,6 +218,9 @@ Other notes:
       the portal to build or test in the simulator.
 - [ ] Decide whether the optional tip jar is wanted. No products are wired.
 - [ ] A physical iPhone Duo for pose and hinge QA (simulator-only today).
+- [ ] On a real device with a passcode: open Photos → Recently Deleted after a
+      Sweep delete and confirm the items are there. iOS 27 locks that album
+      behind the passcode, which the simulator cannot satisfy.
 - [ ] Approve the privacy note before release.
 
 ## Open source research

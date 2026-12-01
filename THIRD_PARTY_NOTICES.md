@@ -36,3 +36,13 @@ license.
 - Keep the copyright line and license text with the ported file.
 - Flag copyleft in the PR and in `docs/PLAN.md` before merging.
 - Never copy a screenshot, icon or font without its license.
+
+## Algorithms referenced (no code copied)
+
+- **dHash** (difference hash), as described by Neal Krawetz, "Kind of Like
+  That" (hackerfactor.com, 2013). Implemented from the description.
+- **Variance of the Laplacian** as a focus measure (Pech-Pacheco et al.,
+  ICPR 2000). Implemented from the description.
+- Ideas (not code) from MIT-licensed open-source cleaners: PhotoSwipe
+  (noluyorAbi/photoswipe-ios, time-window neighbour comparison and union-find)
+  and TidyByte (360ghar/tidybyte, category set).

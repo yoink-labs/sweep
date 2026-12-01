@@ -1,196 +1,211 @@
+import Photos
 import SwiftUI
 
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var app
 
     @State private var showsPrivacy = false
+    @State private var showsPrimer = false
     @State private var supporterProducts: [SupporterProduct] = []
+    #if DEBUG
+    @State private var seedStatus: String?
+    #endif
 
     var body: some View {
-        GeometryReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.x7) {
-                    PageRail(title: "Settings")
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.x7) {
+                ScreenHeader(title: "Settings")
+                    .padding(.top, Space.x4)
 
-                    storageSection
-                        privacySection
-                        if !supporterProducts.isEmpty {
-                            supporterSection
+                section("Photo library") {
+                    row(title: app.library.access.title, value: accessDetail, tint: app.canReadLibrary ? SweepColor.cyan : SweepColor.amber)
+                    if app.library.access == .limited {
+                        divider
+                        actionRow("Share more photos", symbol: "plus.circle") { app.presentLimitedPicker() }
+                    }
+                    if app.library.access == .notDetermined {
+                        divider
+                        actionRow("Allow photo access", symbol: "photo.on.rectangle") { showsPrimer = true }
+                    } else {
+                        divider
+                        actionRow("Change in iOS Settings", symbol: "gearshape") { app.openSettings() }
+                    }
+                }
+
+                section("Deleting") {
+                    row(title: "Confirmation", value: "Always asked by iOS")
+                    divider
+                    row(title: "Recently Deleted", value: "Kept for 30 days")
+                    divider
+                    actionRow("Open Photos", symbol: "photo") {
+                        if let url = URL(string: "photos-redirect://") { UIApplication.shared.open(url) }
+                    }
+                }
+
+                section("Privacy") {
+                    actionRow("How Sweep handles your library", symbol: "hand.raised") { showsPrivacy = true }
+                    divider
+                    row(title: "Data collected", value: "None")
+                    divider
+                    row(title: "Account", value: "Not needed")
+                }
+
+                if !supporterProducts.isEmpty {
+                    section("Support") {
+                        Text("Sweep is free. If it helped, you can leave a tip.")
+                            .sweepBody(.footnote)
+                            .padding(Space.x4)
+                    }
+                }
+
+                section("About") {
+                    HStack(spacing: Space.x3) {
+                        SweepMark(size: 30)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sweep")
+                                .font(SweepFont.serif(.headline))
+                                .foregroundStyle(SweepColor.paper)
+                            Text(versionText)
+                                .font(SweepFont.text(.footnote))
+                                .foregroundStyle(SweepColor.paperFaint)
                         }
-                        aboutSection
-                    #if DEBUG
-                    developerSection
-                    #endif
+                        Spacer()
+                    }
+                    .padding(Space.x4)
+                    divider
+                    actionRow("Made by Yoink Labs", symbol: "arrow.up.right.square") {
+                        if let url = URL(string: "https://yoinklabs.dev") { UIApplication.shared.open(url) }
+                    }
                 }
-                .padding(.horizontal, LayoutMetrics.pageMargin)
-                .padding(.top, Space.x2)
-                .padding(.bottom, 96)
-                .frame(maxWidth: LayoutMetrics.maxContentWidth)
-                .frame(maxWidth: .infinity, alignment: .leading)
+
+                #if DEBUG
+                section("Developer") {
+                    actionRow("Add sample photos to this simulator", symbol: "photo.badge.plus") {
+                        Task { await seedLibrary() }
+                    }
+                    .accessibilityIdentifier("settings.seed")
+                    if let seedStatus {
+                        Text(seedStatus)
+                            .font(SweepFont.text(.footnote))
+                            .foregroundStyle(SweepColor.paperDim)
+                            .padding(.horizontal, Space.x4)
+                            .padding(.bottom, Space.x3)
+                    }
+                    divider
+                    actionRow("Replay onboarding", symbol: "arrow.counterclockwise") { app.resetOnboarding() }
+                        .accessibilityIdentifier("settings.replayOnboarding")
+                }
+                #endif
             }
-            .scrollIndicators(.hidden)
-            .defaultScrollAnchor(.top)
+            .padding(.horizontal, LayoutMetrics.pageMargin)
+            .padding(.bottom, Space.x9)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
-        .sheet(isPresented: $showsPrivacy) {
-            PrivacyView()
-        }
-        .task {
-            supporterProducts = await app.purchases.loadSupporterProducts()
+        .scrollIndicators(.hidden)
+        .sheet(isPresented: $showsPrivacy) { PrivacyView() }
+        .sheet(isPresented: $showsPrimer) { PermissionPrimerSheet() }
+        .task { supporterProducts = await app.purchases.loadSupporterProducts() }
+    }
+
+    private var accessDetail: String {
+        switch app.library.access {
+        case .authorized: "\(app.library.totalAssets.formatted()) items"
+        case .limited: "\(app.library.totalAssets.formatted()) shared"
+        case .notDetermined: "Not asked yet"
+        case .denied: "Off"
+        case .restricted: "Restricted"
         }
     }
 
-    private var storageSection: some View {
-        VStack(alignment: .leading, spacing: Space.x3) {
-            SectionBar(title: "Storage", trailing: app.storage.isAvailable ? "Read on device" : "Unavailable")
+    // MARK: Building blocks
 
-            let free = ByteFormat.parts(app.storage.isAvailable ? app.storage.freeBytes : nil)
-            HStack(alignment: .lastTextBaseline) {
-                Readout(value: free.value, unit: free.unit, caption: "free")
-                Spacer()
-                Text(ByteFormat.string(app.storage.isAvailable ? app.storage.totalBytes : nil))
-                    .font(SweepFont.mono(.headline, weight: .medium))
-                    .sweepNumeric()
-                    .foregroundStyle(SweepColor.paper)
-            }
-
-            RulerBar(
-                usedFraction: app.storage.usedFraction,
-                isAvailable: app.storage.isAvailable,
-                accessibilitySummary: app.storage.isAvailable
-                    ? "\(ByteFormat.spoken(app.storage.usedBytes)) used of \(ByteFormat.spoken(app.storage.totalBytes))"
-                    : "Storage reading unavailable"
-            )
-
-            VStack(spacing: 0) {
-                LedgerRow(index: "01", title: "Total", detail: ByteFormat.string(app.storage.isAvailable ? app.storage.totalBytes : nil))
-                LedgerRow(index: "02", title: "Used", detail: ByteFormat.string(app.storage.isAvailable ? app.storage.usedBytes : nil))
-                LedgerRow(index: "03", title: "Free", detail: ByteFormat.string(app.storage.isAvailable ? app.storage.freeBytes : nil), tint: SweepColor.cyan, showsRule: false)
-            }
-        }
-    }
-
-    private var privacySection: some View {
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Space.x2) {
-            SectionBar(title: "Privacy")
-
-            Button {
-                SweepHaptics.tap()
-                showsPrivacy = true
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: Space.x3) {
-                    Text("How Sweep handles your library")
-                        .font(SweepFont.serif(.body))
-                        .foregroundStyle(SweepColor.paper)
-                        .multilineTextAlignment(.leading)
-
-                    Spacer(minLength: Space.x2)
-
-                    Text("On device")
-                        .font(SweepFont.mono(.caption2, weight: .medium))
-                        .foregroundStyle(SweepColor.cyan)
-
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(SweepColor.paperFaint)
-                        .accessibilityHidden(true)
+            Text(title)
+                .font(SweepFont.text(.subheadline, weight: .semibold))
+                .foregroundStyle(SweepColor.paperDim)
+                .padding(.leading, Space.x1)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) { content() }
+                .background(SweepColor.paper.opacity(0.045), in: RoundedRectangle(cornerRadius: Radius.plate, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.plate, style: .continuous)
+                        .strokeBorder(SweepColor.hairlineSoft, lineWidth: 1)
                 }
-                .padding(.vertical, Space.x3)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .overlay(alignment: .bottom) {
-                Hairline(color: SweepColor.hairlineSoft)
-            }
-            .accessibilityLabel("How Sweep handles your library. Opens the privacy note.")
-            .accessibilityAddTraits(.isButton)
         }
     }
 
-    private var supporterSection: some View {
-        VStack(alignment: .leading, spacing: Space.x3) {
-            SectionBar(title: "Support")
-            Text("Sweep is free. If it helped, you can leave a tip.")
-                .sweepBody(.footnote)
-        }
+    private var divider: some View {
+        Hairline(color: SweepColor.hairlineSoft).padding(.leading, Space.x4)
     }
 
-    private var aboutSection: some View {
-        VStack(alignment: .leading, spacing: Space.x2) {
-            SectionBar(title: "About")
+    private func row(title: String, value: String, tint: Color = SweepColor.paperFaint) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.x3) {
+            Text(title)
+                .font(SweepFont.text(.body))
+                .foregroundStyle(SweepColor.paper)
+            Spacer(minLength: Space.x2)
+            Text(value)
+                .font(SweepFont.text(.subheadline))
+                .monospacedDigit()
+                .foregroundStyle(tint)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, Space.x4)
+        .frame(minHeight: 52)
+        .accessibilityElement(children: .combine)
+    }
 
-            HStack(alignment: .center, spacing: Space.x3) {
-                SweepMark(size: 30)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Sweep")
-                        .font(SweepFont.serif(.headline))
-                        .foregroundStyle(SweepColor.paper)
-                    Text(versionText)
-                        .sweepAnnotation()
-                }
-                Spacer()
-            }
-            .padding(.vertical, Space.x2)
-
-            Hairline(color: SweepColor.hairlineSoft)
-
-            Link(destination: URL(string: "https://yoinklabs.dev")!) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Made by Yoink Labs")
-                        .font(SweepFont.serif(.body))
-                        .foregroundStyle(SweepColor.paper)
-                    Spacer()
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(SweepColor.paperFaint)
-                        .accessibilityHidden(true)
-                }
-                .padding(.vertical, Space.x3)
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Made by Yoink Labs. Opens yoinklabs.dev")
-
-            Hairline(color: SweepColor.hairlineSoft)
-
-            HStack(alignment: .firstTextBaseline) {
-                Text("Data")
-                    .font(SweepFont.serif(.body))
+    private func actionRow(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button {
+            SweepHaptics.tap()
+            action()
+        } label: {
+            HStack(spacing: Space.x3) {
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(SweepColor.cyan)
+                    .frame(width: 22)
+                Text(title)
+                    .font(SweepFont.text(.body))
                     .foregroundStyle(SweepColor.paper)
-                Spacer()
-                Text("None collected")
-                    .font(SweepFont.mono(.caption2, weight: .medium))
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: Space.x2)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(SweepColor.paperFaint)
+                    .accessibilityHidden(true)
             }
-            .padding(.vertical, Space.x3)
+            .padding(.horizontal, Space.x4)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(RowPressStyle())
     }
 
     private var versionText: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
-        return "Version \(version) (\(build))"
+        return "Version \(version) (\(build)) · free, no ads"
     }
 
     #if DEBUG
-    private var developerSection: some View {
-        VStack(alignment: .leading, spacing: Space.x2) {
-            SectionBar(title: "Developer", trailing: "Debug")
-            Button {
-                app.resetOnboarding()
-            } label: {
-                HStack {
-                    Text("Replay onboarding")
-                        .font(SweepFont.serif(.body))
-                        .foregroundStyle(SweepColor.paper)
-                    Spacer()
-                    Text("Reset")
-                        .font(SweepFont.mono(.caption2, weight: .medium))
-                        .foregroundStyle(SweepColor.vermilion)
-                }
-                .padding(.vertical, Space.x3)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("settings.replayOnboarding")
+    private func seedLibrary() async {
+        if !app.canReadLibrary || app.library.access == .limited {
+            await app.requestPhotoAccess()
+        }
+        guard app.library.access == .authorized else {
+            seedStatus = "Full photo access is needed to add samples."
+            return
+        }
+        seedStatus = "Adding sample photos…"
+        do {
+            let count = try await LibrarySeeder.seed()
+            seedStatus = "Added \(count) items. Scan from the Sweep tab."
+            await app.refresh()
+        } catch {
+            seedStatus = "Couldn't add samples: \(error.localizedDescription)"
         }
     }
     #endif

@@ -18,8 +18,8 @@ final class HeroIntroState {
 /// its real readout, and cyanotype photographs lifting out of it along thin
 /// leader lines. The body shape, cutout and hinge come from `DeviceProfile`.
 struct PhoneHeroView: UIViewRepresentable {
-    let storage: StorageSnapshot
-    let library: LibrarySummary
+    let readout: HeroReadout
+    var isBusy = false
     let profile: DeviceProfile
     let introState: HeroIntroState
 
@@ -42,14 +42,14 @@ struct PhoneHeroView: UIViewRepresentable {
         view.isPlaying = true
         view.isAccessibilityElement = false
         view.accessibilityElementsHidden = true
-        context.coordinator.update(storage: storage, library: library)
+        context.coordinator.update(readout: readout, isBusy: isBusy)
         context.coordinator.setMotion(enabled: !reduceMotion)
         context.coordinator.attach(to: view)
         return view
     }
 
     func updateUIView(_ uiView: SCNView, context: Context) {
-        context.coordinator.update(storage: storage, library: library)
+        context.coordinator.update(readout: readout, isBusy: isBusy)
         context.coordinator.setMotion(enabled: !reduceMotion)
     }
 }
@@ -124,27 +124,46 @@ final class PhoneHeroCoordinator: NSObject {
         }
     }
 
-    func update(storage: StorageSnapshot, library: LibrarySummary) {
-        let key = [
-            "\(storage.isAvailable)",
-            "\(storage.totalBytes)",
-            "\(storage.availableBytes)",
-            "\(library.photoCount)",
-            "\(library.videoCount)",
-            "\(library.access.rawValue)",
-        ].joined(separator: "-")
+    func update(readout: HeroReadout, isBusy: Bool) {
+        setBusy(isBusy)
+        let key = readout.key
         guard key != lastScreenKey else { return }
         lastScreenKey = key
 
         let textureAspect = screenHeight / screenWidth
         screenMaterial.diffuse.contents = HeroArtRenderer.screen(
-            storage: storage,
+            readout: readout,
             size: CGSize(width: 560, height: 560 * textureAspect),
             cutout: profile.cutout,
             showsHinge: profile.isOpen,
             hingeIsVertical: profile.chassisIsLandscape
         )
         view?.setNeedsDisplay()
+    }
+
+    /// While a scan runs, the prints lift toward the viewer in a slow wave: the
+    /// library being read.
+    private var isBusy = false
+    private func setBusy(_ busy: Bool) {
+        guard busy != isBusy else { return }
+        isBusy = busy
+        guard motionEnabled else { return }
+        let orbitKey = "busy-orbit"
+        if busy {
+            for (index, plate) in plates.enumerated() {
+                let bob = SCNAction.sequence([
+                    .moveBy(x: 0, y: 0, z: 0.12, duration: 0.5 + Double(index) * 0.07),
+                    .moveBy(x: 0, y: 0, z: -0.12, duration: 0.5 + Double(index) * 0.07),
+                ])
+                plate.runAction(.repeatForever(bob), forKey: orbitKey)
+            }
+            view?.isPlaying = true
+        } else {
+            for (index, plate) in plates.enumerated() where index < plateRest.count {
+                plate.removeAction(forKey: orbitKey)
+                plate.runAction(.move(to: plateRest[index], duration: 0.4))
+            }
+        }
     }
 
     func setMotion(enabled: Bool) {
