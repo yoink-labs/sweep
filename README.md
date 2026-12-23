@@ -140,3 +140,7 @@ in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 - [`AGENTS.md`](AGENTS.md) and
   [`.agents/skills/yoink-labs/SKILL.md`](.agents/skills/yoink-labs/SKILL.md) —
   the shared Yoink Labs guide.
+
+## License
+
+Open source under the [MIT License](LICENSE).
